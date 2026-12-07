@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.2+11 — 2026-12-07
+
+- Restore the Security settings page with LAN enablement, assigned IP selection, subnet validation, redaction and capture limits.
+- Add masked pairing/MCP token controls, default pairing token restoration and OS-generated random tokens.
+- Require a separate MCP bearer token and invalidate old credentials/sessions on rotation. Existing Rust MCP clients must copy fresh setup from Settings.
+- Persist validated capture settings before restart; keep history and restore prior settings when the listener cannot restart.
+- Document Android emulator/USB port forwarding and token pairing in README and in-app help; copy applied SDK setup and warn about pending changes.
+- Prepare macOS Apple Silicon, macOS Intel and Windows x64 artifacts for GitHub Actions using version 0.2.2 and build 11.
+
+## Previous changes
 
 - Share the SDK's public default pairing token on fresh installations; preserve existing saved tokens.
 - Allow editing or restoring the pairing token from Settings, with validation and Apply & restart.
