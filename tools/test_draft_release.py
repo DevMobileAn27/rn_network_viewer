@@ -41,7 +41,7 @@ class DraftReleaseTests(unittest.TestCase):
             self.appcasts.append(appcast)
             paths.append(appcast)
             release.checksums(paths, folder / 'SHA256SUMS.txt')
-            (folder / f'{platform}-status.json').write_text('{}')
+            (folder / f'{platform}-status.json').write_text('{}', encoding='utf-8')
 
     def run_release(self, existing):
         calls = []
@@ -63,7 +63,7 @@ class DraftReleaseTests(unittest.TestCase):
         self.assertTrue(set(self.expected).issubset({Path(s).name for s in upload}))
         release.verify_checksums(self.output / 'SHA256SUMS.txt')
         self.assertTrue({p.name for p in self.appcasts}.issubset({Path(s).name for s in upload}))
-        self.assertEqual(len((self.output / 'SHA256SUMS.txt').read_text().splitlines()), 7)
+        self.assertEqual(len((self.output / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines()), 7)
         notes = (self.output / 'release-notes.md').read_text(encoding='utf-8')
         self.assertIn('## Có gì mới', notes)
         self.assertIn(self.meta['notes'].strip(), notes)
@@ -145,7 +145,7 @@ class DraftReleaseTests(unittest.TestCase):
             self.assertEqual(gh.call_args_list[1].args[:2], ('release', 'edit'))
 
     def test_workflow_waits_for_all_builds_and_limits_write_permission(self):
-        workflow = (release.ROOT / '.github/workflows/checks.yml').read_text()
+        workflow = (release.ROOT / '.github/workflows/checks.yml').read_text(encoding='utf-8')
         self.assertIn('secrets.MACOS_UPDATE_PRIVATE_KEY', workflow)
         self.assertIn('secrets.WINDOWS_UPDATE_PRIVATE_KEY', workflow)
         self.assertIn('dist/appcast-*.xml', workflow)
