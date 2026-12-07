@@ -67,6 +67,7 @@ fn console_message_layout(
 pub enum Action {
     CheckUpdates,
     RetryMcp,
+    ApplySecurity,
     StartScan,
     StopScan,
     SelectTarget(String),
@@ -194,6 +195,7 @@ pub struct DesktopUi {
     export_open: bool,
     export_json: bool,
     manual_was_open: bool,
+    show_server_token: bool,
     listener_uri: String,
     message: Option<String>,
 }
@@ -203,6 +205,10 @@ impl Default for DesktopUi {
     }
 }
 impl DesktopUi {
+    pub fn set_server_config(&mut self, config: crate::rn_server::ServerConfig) {
+        self.listener_uri = config.url();
+        self.server_config = config;
+    }
     pub fn new(settings: AppSettings) -> Self {
         let server_config = settings.viewer_config();
         let listener_uri = server_config.url();
@@ -256,6 +262,7 @@ impl DesktopUi {
             export_open: false,
             export_json: false,
             manual_was_open: false,
+            show_server_token: false,
             listener_uri,
             message: None,
         }
@@ -316,6 +323,7 @@ impl DesktopUi {
             self.support.show(
                 ctx,
                 &mut self.settings,
+                &mut self.server_config,
                 &mut self.notifications,
                 &mut self.probe,
                 &mut actions,
@@ -577,12 +585,13 @@ impl DesktopUi {
             let modal=egui::Modal::new(egui::Id::new("sdk-setup-popup")).show(ctx,|ui| {
                 ui.set_width((width-64.).clamp(240.,600.));
                 ui.heading(tr(ctx,"SDK setup & connection options"));
-                    egui::ScrollArea::vertical().max_height((ctx.content_rect().height()-250.).max(120.)).show(ui,|ui| {
+                    let sdk_scroll = egui::ScrollArea::vertical().id_salt("sdk-options-scroll").max_height((ctx.content_rect().height()-250.).max(120.)).show(ui,|ui| {
                         ui.label(tr(ctx,"LAN subnet (required for LAN)"));
                         ui.text_edit_singleline(&mut self.server_config.lan_cidr);
                         ui.label(tr(ctx,"Pairing token"));
-                        self.probe.record("server-token",ui.text_edit_singleline(&mut self.server_config.token));
-                        ui.checkbox(&mut self.server_config.redact_sensitive_data,tr(ctx,"Redact sensitive data in SDK"));
+                        self.probe.record("server-token",ui.add(egui::TextEdit::singleline(&mut self.server_config.token).password(!self.show_server_token)));
+                        ui.checkbox(&mut self.show_server_token,tr(ctx,"Show pairing token"));
+                        self.probe.record("sdk-redact",ui.checkbox(&mut self.server_config.redact_sensitive_data,tr(ctx,"Redact sensitive data in SDK")));
                         ui.checkbox(&mut self.server_config.limit_capture,tr(ctx,"Limit capture"));
                         ui.collapsing("TLS (wss)",|ui| {
                             ui.label(tr(ctx,"PEM certificate file"));
@@ -597,12 +606,25 @@ impl DesktopUi {
                         }
                         ui.label(tr(ctx,"SDK setup (development only)"));
                         let mut code=config.setup_code();
+                        if !self.show_server_token && !config.token.is_empty() { code=code.replace(&config.token,"[HIDDEN]"); }
                         ui.add(egui::TextEdit::multiline(&mut code).font(egui::TextStyle::Monospace).desired_rows(9).desired_width(f32::INFINITY).interactive(false));
-                        if self.probe.record("copy-sdk-setup",crate::desktop_style::button(ui,tr(ctx,"Copy SDK setup"))).clicked() {ctx.copy_text(config.setup_code());}
-                        ui.label(tr(ctx,"Android emulator: use 10.0.2.2 instead of 127.0.0.1. For a device, use the computer's LAN IP and subnet. Restart SDK boot after changing token or capture options."));
+                        if config != self.settings.viewer_config() { ui.label(tr(ctx,"Changes are pending. Apply and restart before copying SDK setup.")); }
+                        if self.probe.record("copy-sdk-setup",crate::desktop_style::button(ui,tr(ctx,"Copy SDK setup"))).clicked() {
+                            if config != self.settings.viewer_config() {
+                                ctx.copy_text(self.settings.viewer_config().setup_code());
+                                self.notifications.show(NoticeKind::Warning,tr(ctx,"Copied the applied SDK setup. Apply pending changes and copy again."),false);
+                            } else { crate::desktop_support::copy(ctx,self.settings.viewer_config().setup_code()); }
+                        }
+                        ui.label(tr(ctx,"Android emulator: use 10.0.2.2 in the SDK URL, or keep 127.0.0.1 and run adb reverse. Android USB: keep 127.0.0.1 and run adb reverse."));
+                        let adb_command = format!("adb reverse tcp:{0} tcp:{0}",config.port);
+                        ui.monospace(&adb_command);
+                        if self.probe.record("copy-adb-reverse",crate::desktop_style::button(ui,tr(ctx,"Copy ADB reverse command"))).clicked() {ctx.copy_text(adb_command);}
+                        ui.label(tr(ctx,"Run adb reverse again if the mapping is lost after restarting or reconnecting the device. Check it with adb reverse --list."));
+                        ui.label(tr(ctx,"For Wi-Fi devices, use the computer's LAN IP and subnet. The SDK pairing token must match this Viewer. Copy fresh setup and reload the app after changing token or capture options."));
                     });
+                self.probe.widgets.insert("sdk-setup-scroll".into(),sdk_scroll.inner_rect);
                 if self.probe.record("sdk-options-done",crate::desktop_style::button(ui,tr(ctx,"Done"))).clicked() {
-                    self.sdk_setup_open=false;self.connect_open=true;
+                    self.sdk_setup_open=false;self.connect_open=true;self.show_server_token=false;
                 }
             });
             self.probe
@@ -611,6 +633,7 @@ impl DesktopUi {
             if modal.should_close() {
                 self.sdk_setup_open = false;
                 self.connect_open = true;
+                self.show_server_token = false;
             }
         }
 
@@ -718,6 +741,7 @@ impl DesktopUi {
             self.support.show(
                 ctx,
                 &mut self.settings,
+                &mut self.server_config,
                 &mut self.notifications,
                 &mut self.probe,
                 &mut actions,

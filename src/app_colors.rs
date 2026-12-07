@@ -67,10 +67,11 @@ pub const DROPDOWN_MENU_DARK: Color32 = rgb(0x303030);
 // Settings group surfaces and per-category icon tile/ink pairs.
 pub const SETTINGS_GROUP_LIGHT: Color32 = rgb(0xF8F8F8);
 pub const SETTINGS_GROUP_DARK: Color32 = rgb(0x303030);
-pub const SETTINGS_MENU_ICONS: [(Color32, Color32); 3] = [
+pub const SETTINGS_MENU_ICONS: [(Color32, Color32); 4] = [
     (rgb(0x007AFF), Color32::WHITE),
     (rgb(0x34C759), rgb(0xF0FFF4)),
     (rgb(0x8E8E93), rgb(0xE6F0FF)),
+    (rgb(0xFF9500), rgb(0xFFF4E5)),
 ];
 
 pub const BUTTON_ON_WHITE_LIGHT: Color32 = rgb(0xF0F0F0);

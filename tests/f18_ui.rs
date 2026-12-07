@@ -225,7 +225,7 @@ fn mcp_inputs_validate_persist_retry_and_copy() {
     assert_eq!(std::mem::take(&mut h.actions), vec![Action::RetryMcp]);
     for (key, claude) in [("mcp-copy-codex", false), ("mcp-copy-claude", true)] {
         let o = h.click(key);
-        let expected = rn_network_viewer::mcp::setup(40124, claude);
+        let expected = rn_network_viewer::mcp::setup(40124, h.ui.settings.mcp_token(), claude);
         assert!(
             o.platform_output
                 .commands

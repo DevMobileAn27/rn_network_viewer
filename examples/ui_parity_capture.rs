@@ -52,10 +52,25 @@ fn main() -> eframe::Result {
     let output = std::path::PathBuf::from(std::env::args().nth(1).unwrap());
     std::fs::create_dir_all(&output).unwrap();
     let mode = std::env::args().nth(2).unwrap_or_default();
-    let settings = AppSettings::from_preferences(
+    let mut settings = AppSettings::from_preferences(
         json!({"autoDetectVmService":false,"themeMode":if mode.contains("dark"){"dark"}else{"light"}}),
     );
+    if mode.contains("security") {
+        settings
+            .set_viewer_config(&rn_network_viewer::rn_server::ServerConfig {
+                port: 0,
+                ..Default::default()
+            })
+            .unwrap();
+        if mode.contains("vi") {
+            settings.set_language("vi").unwrap();
+        }
+    }
     let mut app = DesktopApp::with_diagnostics(settings, output.join("diagnostics"));
+    if mode.contains("security") {
+        app.ui.support.settings_open = true;
+        app.ui.support.settings_page = 3;
+    }
     if mode.contains("captured") {
         app.dispatch(
             rn_network_viewer::desktop::Action::Connect(std::env::args().nth(3).expect("VM URL")),
@@ -66,7 +81,14 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "RN Network Viewer",
         eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default().with_inner_size([1360., 808.]),
+            viewport: egui::ViewportBuilder::default().with_inner_size([
+                1360.,
+                if mode.contains("security") {
+                    1000.
+                } else {
+                    808.
+                },
+            ]),
             ..Default::default()
         },
         Box::new(move |_| {

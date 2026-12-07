@@ -11,6 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+const MCP_TOKEN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 fn fixture() -> CaptureStore {
     let mut s = CaptureStore::default();
     s.ingest(&serde_json::from_str(include_str!("fixtures/sdk_envelope.json")).unwrap())
@@ -25,13 +26,27 @@ fn http(
     headers: &str,
     body: Value,
 ) -> (u16, Value, String) {
+    http_with_auth(server, store, method, path, headers, body, Some(MCP_TOKEN))
+}
+fn http_with_auth(
+    server: &mut McpServer,
+    store: &CaptureStore,
+    method: &str,
+    path: &str,
+    headers: &str,
+    body: Value,
+    token: Option<&str>,
+) -> (u16, Value, String) {
+    let authorization = token
+        .map(|token| format!("Authorization: Bearer {token}\r\n"))
+        .unwrap_or_default();
     let port = server.port();
     let (method, path, headers) = (method.to_owned(), path.to_owned(), headers.to_owned());
     let h = thread::spawn(move || {
         let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
         let b = body.to_string();
-        write!(s,"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\n{headers}Content-Length: {}\r\n\r\n{b}",b.len()).unwrap();
+        write!(s,"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\n{authorization}{headers}Content-Length: {}\r\n\r\n{b}",b.len()).unwrap();
         let mut out = String::new();
         s.read_to_string(&mut out).unwrap();
         out
@@ -148,7 +163,7 @@ fn http_protocol_security_and_live_store() {
     let mut m = McpServer::default();
     assert!(!m.running());
     assert!(!AppSettings::default().values().mcp_enabled);
-    m.configure(true, 0, false);
+    m.configure(true, 0, MCP_TOKEN, false);
     assert!(m.running());
     let mut s = fixture();
     for version in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
@@ -249,26 +264,26 @@ fn conflicts_retry_reconfiguration_and_drop_release_port() {
     let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let p = occupied.local_addr().unwrap().port();
     let mut m = McpServer::default();
-    m.configure(true, p, false);
+    m.configure(true, p, MCP_TOKEN, false);
     assert!(!m.running());
     assert!(m.status().error.is_some());
     drop(occupied);
-    m.configure(true, p, true);
+    m.configure(true, p, MCP_TOKEN, true);
     assert!(m.running());
-    m.configure(false, p, false);
-    m.configure(true, p, false);
-    m.configure(false, p, false);
+    m.configure(false, p, MCP_TOKEN, false);
+    m.configure(true, p, MCP_TOKEN, false);
+    m.configure(false, p, MCP_TOKEN, false);
     assert!(!m.running());
     let released = TcpListener::bind(("127.0.0.1", p)).unwrap();
     drop(released);
-    m.configure(true, p, false);
+    m.configure(true, p, MCP_TOKEN, false);
     drop(m);
     assert!(TcpListener::bind(("127.0.0.1", p)).is_ok());
 }
 #[test]
 fn http_all_five_tools_session_isolation_and_invalid_arguments() {
     let mut m = McpServer::default();
-    m.configure(true, 0, false);
+    m.configure(true, 0, MCP_TOKEN, false);
     let mut s = fixture();
     let mut second: Value =
         serde_json::from_str(include_str!("fixtures/sdk_envelope.json")).unwrap();
@@ -375,7 +390,7 @@ fn http_all_five_tools_session_isolation_and_invalid_arguments() {
 #[test]
 fn fragmented_client_and_pending_socket_stop_do_not_block_owner() {
     let mut m = McpServer::default();
-    m.configure(true, 0, false);
+    m.configure(true, 0, MCP_TOKEN, false);
     let port = m.port();
     let s = fixture();
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -393,7 +408,7 @@ fn fragmented_client_and_pending_socket_stop_do_not_block_owner() {
         .unwrap();
     // Deliberately wrong length remains pending; stop must close that socket too.
     m.poll(&s, &HashSet::new());
-    m.configure(false, port, false);
+    m.configure(false, port, MCP_TOKEN, false);
     let mut byte = [0];
     match stream.read(&mut byte) {
         Ok(0) => {}
@@ -406,10 +421,10 @@ fn fragmented_client_and_pending_socket_stop_do_not_block_owner() {
     }
     assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
     for _ in 0..20 {
-        m.configure(true, 0, true);
+        m.configure(true, 0, MCP_TOKEN, true);
         assert!(m.running());
         let p = m.port();
-        m.configure(false, p, false);
+        m.configure(false, p, MCP_TOKEN, false);
         assert!(TcpListener::bind(("127.0.0.1", p)).is_ok());
     }
 }
@@ -417,11 +432,14 @@ fn fragmented_client_and_pending_socket_stop_do_not_block_owner() {
 fn setup_configs_and_formatted_payload_metadata_match_flutter() {
     for port in [1, 38943, 65535] {
         let url = format!("http://127.0.0.1:{port}/mcp");
-        let codex = rn_network_viewer::mcp::setup(port, false);
+        let codex = rn_network_viewer::mcp::setup(port, MCP_TOKEN, false);
         assert!(codex.contains(&format!("url = \"{url}\"")));
-        let claude = rn_network_viewer::mcp::setup(port, true);
+        assert!(codex.contains(&format!("export RN_NETWORK_VIEWER_MCP_TOKEN='{MCP_TOKEN}'")));
+        assert!(codex.contains("--bearer-token-env-var RN_NETWORK_VIEWER_MCP_TOKEN"));
+        let claude = rn_network_viewer::mcp::setup(port, MCP_TOKEN, true);
         assert!(claude.contains(&format!("\"url\": \"{url}\"")));
         assert!(claude.contains("mcp-remote"));
+        assert!(claude.contains(&format!("Bearer {MCP_TOKEN}")));
         assert!(claude.contains("requires Node.js"));
     }
     let s = fixture();
@@ -449,4 +467,89 @@ fn setup_configs_and_formatted_payload_metadata_match_flutter() {
         "2026-10-14T08:00:00.000Z"
     );
     assert_eq!(requests["items"][0]["source"], "");
+}
+
+#[test]
+fn bearer_authentication_and_rotation_invalidate_credentials_and_sessions() {
+    let mut server = McpServer::default();
+    let store = fixture();
+    server.configure(true, 0, MCP_TOKEN, false);
+    let ping = json!({"jsonrpc":"2.0","id":1,"method":"ping"});
+    for token in [
+        None,
+        Some("wrong"),
+        Some(rn_network_viewer::rn_server::DEFAULT_TOKEN),
+    ] {
+        assert_eq!(
+            http_with_auth(&mut server, &store, "POST", "/mcp", "", ping.clone(), token).0,
+            401
+        );
+    }
+    assert_eq!(
+        http_with_auth(&mut server, &store, "DELETE", "/mcp", "", Value::Null, None).0,
+        401
+    );
+    assert_eq!(
+        http(&mut server, &store, "POST", "/mcp", "", ping.clone()).0,
+        200
+    );
+    let (_, _, headers) = http(
+        &mut server,
+        &store,
+        "POST",
+        "/mcp",
+        "",
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+    );
+    let session = headers
+        .lines()
+        .find_map(|h| h.strip_prefix("Mcp-Session-Id: "))
+        .unwrap();
+    let port = server.port();
+    let next_token = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    server.configure(true, port, next_token, false);
+    assert!(server.running());
+    assert_eq!(
+        http_with_auth(
+            &mut server,
+            &store,
+            "POST",
+            "/mcp",
+            "",
+            ping.clone(),
+            Some(MCP_TOKEN)
+        )
+        .0,
+        401
+    );
+    assert_eq!(
+        http_with_auth(
+            &mut server,
+            &store,
+            "POST",
+            "/mcp",
+            "",
+            ping.clone(),
+            Some(next_token)
+        )
+        .0,
+        200
+    );
+    assert_eq!(
+        http_with_auth(
+            &mut server,
+            &store,
+            "POST",
+            "/mcp",
+            &format!("Mcp-Session-Id: {session}\r\n"),
+            ping,
+            Some(next_token)
+        )
+        .0,
+        404
+    );
+    server.configure(true, port, "invalid", false);
+    assert!(!server.running());
+    assert!(server.status().error.is_some());
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
 }

@@ -83,6 +83,7 @@ pub struct AppSettings {
     values: SettingsValues,
     preferences: Map<String, Value>,
     path: Option<PathBuf>,
+    mcp_token_pending: bool,
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -93,11 +94,20 @@ impl AppSettings {
     /// In-memory store, also useful for importing a Flutter preference map.
     /// Unknown keys are retained on subsequent writes.
     pub fn from_preferences(value: Value) -> Self {
-        let preferences = value.as_object().cloned().unwrap_or_default();
+        let mut preferences = value.as_object().cloned().unwrap_or_default();
+        let mcp_token_pending = !preferences.contains_key("mcpToken");
+        if mcp_token_pending {
+            // An entropy failure leaves an invalid token, so MCP fails closed.
+            preferences.insert(
+                "mcpToken".into(),
+                json!(crate::security::create_token().unwrap_or_default()),
+            );
+        }
         Self {
             values: restore(&preferences),
             preferences,
             path: None,
+            mcp_token_pending,
         }
     }
 
@@ -127,10 +137,51 @@ impl AppSettings {
         config
             .validate()
             .map_err(|_| SettingsError::InvalidValue("viewerConnection"))?;
-        self.update(
-            "viewerConnection",
+        let mut next = self.preferences.clone();
+        next.insert(
+            "viewerConnection".into(),
             serde_json::to_value(config).expect("server config"),
-        )
+        );
+        if config.bind_address != "127.0.0.1" {
+            next.insert("lanAddress".into(), json!(config.bind_address));
+        }
+        self.commit(next)
+    }
+    pub fn preferred_lan_address(&self) -> &str {
+        self.preferences
+            .get("lanAddress")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+    }
+    pub fn set_redact_sensitive_data(&mut self, redact: bool) -> Result<(), SettingsError> {
+        let mut config = self.viewer_config();
+        config.redact_sensitive_data = redact;
+        self.set_viewer_config(&config)
+    }
+    pub fn mcp_token(&self) -> &str {
+        self.preferences
+            .get("mcpToken")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+    }
+    pub fn mcp_token_ready(&self) -> bool {
+        !self.mcp_token_pending && crate::security::valid_token(self.mcp_token())
+    }
+    /// Save newly generated credentials before starting an enabled MCP service.
+    pub fn ensure_mcp_token(&mut self) -> Result<(), SettingsError> {
+        if !crate::security::valid_token(self.mcp_token()) {
+            return Err(SettingsError::InvalidValue("mcpToken"));
+        }
+        if self.mcp_token_pending {
+            self.commit(self.preferences.clone())?;
+        }
+        Ok(())
+    }
+    pub fn set_mcp_token(&mut self, token: &str) -> Result<(), SettingsError> {
+        if !crate::security::valid_token(token) {
+            return Err(SettingsError::InvalidValue("mcpToken"));
+        }
+        self.update("mcpToken", json!(token))
     }
     pub fn values(&self) -> &SettingsValues {
         &self.values
@@ -159,6 +210,7 @@ impl AppSettings {
         self.values.vm_service_uri = restored.vm_service_uri;
         self.values.auto_detect_vm_service = restored.auto_detect_vm_service;
         self.preferences = next;
+        self.mcp_token_pending = false;
         Ok(())
     }
 

@@ -140,7 +140,17 @@ pub fn apply(ctx: &egui::Context, settings: &AppSettings) -> bool {
     ready
 }
 pub fn tr(ctx: &egui::Context, text: &str) -> String {
-    if !ctx.data(|d| d.get_temp::<bool>(locale_id()).unwrap_or(false)) {
+    tr_language(
+        if ctx.data(|d| d.get_temp::<bool>(locale_id()).unwrap_or(false)) {
+            "vi"
+        } else {
+            "en"
+        },
+        text,
+    )
+}
+pub fn tr_language(language: &str, text: &str) -> String {
+    if language != "vi" {
         return text.into();
     }
     static TABLE: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
@@ -404,6 +414,7 @@ pub struct SupportUi {
     mcp_port: String,
     pub mcp_status: crate::mcp::McpStatus,
     initialized: bool,
+    pub security: crate::desktop_security::SecurityUi,
 }
 impl SupportUi {
     fn show_updates(&self, ui: &mut egui::Ui, probe: &mut UiProbe, actions: &mut Vec<Action>) {
@@ -492,6 +503,7 @@ impl SupportUi {
         &mut self,
         ctx: &egui::Context,
         settings: &mut AppSettings,
+        server_config: &mut crate::rn_server::ServerConfig,
         notices: &mut Notifications,
         probe: &mut UiProbe,
         actions: &mut Vec<Action>,
@@ -576,7 +588,9 @@ impl SupportUi {
                         .id_salt("help-scroll")
                         .max_height((ctx.content_rect().height() - 180.).max(40.))
                         .show(ui, |ui| {
-                            for section in ["Connect", "Network", "Console", "Json", "Capture"] {
+                            for section in [
+                                "Connect", "Network", "Console", "Json", "Capture", "Security",
+                            ] {
                                 let title = help(ctx, &format!("help{section}Title"));
                                 let body = help(ctx, &format!("help{section}Body"));
                                 egui::Frame::NONE
@@ -590,6 +604,7 @@ impl SupportUi {
                                                 "Network" => 0xe627,
                                                 "Console" => 0xf0589,
                                                 "Json" => 0xf02ff,
+                                                "Security" => 0xe32a,
                                                 _ => 0xf05b,
                                             };
                                             let (rect, _) = ui.allocate_exact_size(
@@ -748,14 +763,12 @@ impl SupportUi {
                         .id_salt("settings-menu-scroll")
                         .show(ui, |ui| {
                             egui::Frame::NONE.inner_margin(8).show(ui, |ui| {
-                                for (index, (key, title, icon)) in [
-                                    ("interface", "Interface", 0xe683),
-                                    ("mcp", "MCP", 0xf0616),
-                                    ("about", "About us", 0xe637),
-                                ]
-                                .into_iter()
-                                .enumerate()
-                                {
+                                for (index, key, title, icon) in [
+                                    (0, "interface", "Interface", 0xe683),
+                                    (1, "mcp", "MCP", 0xf0616),
+                                    (3, "security", "Security", 0xe32a),
+                                    (2, "about", "About us", 0xe637),
+                                ] {
                                     let response = settings_menu_item(
                                         ui,
                                         &tr(ctx, title),
@@ -1059,6 +1072,7 @@ impl SupportUi {
                                                                 crate::mcp::setup(
                                                                     settings.values().mcp_port
                                                                         as u16,
+                                                                    settings.mcp_token(),
                                                                     claude,
                                                                 ),
                                                             );
@@ -1083,6 +1097,19 @@ impl SupportUi {
                                         probe.record("settings-mcp", mcp);
                                         ui.add_space(12.);
                                     }
+                                    if self.settings_page == 3 {
+                                        let security = settings_section(ui, |ui| {
+                                            self.security.show(
+                                                ui,
+                                                settings,
+                                                server_config,
+                                                notices,
+                                                probe,
+                                                actions,
+                                            );
+                                        });
+                                        probe.record("settings-security", security);
+                                    }
                                     if self.settings_page == 2 {
                                         let updates = settings_section(ui, |ui| {
                                             self.show_updates(ui, probe, actions)
@@ -1103,6 +1130,7 @@ impl SupportUi {
             if close || (!popup_was_open && ctx.input(|i| i.key_pressed(egui::Key::Escape))) {
                 self.settings_open = false;
                 self.initialized = false;
+                self.security.hide_tokens();
             }
         }
     }
@@ -1260,7 +1288,11 @@ fn settings_button(ui: &mut egui::Ui, label: &str, filled: bool) -> egui::Respon
         )
     })
 }
-fn settings_switch(ui: &mut egui::Ui, value: &mut bool, label: Option<&str>) -> egui::Response {
+pub(crate) fn settings_switch(
+    ui: &mut egui::Ui,
+    value: &mut bool,
+    label: Option<&str>,
+) -> egui::Response {
     ui.horizontal(|ui| {
         if label.is_none() {
             ui.set_width(crate::vintage::SWITCH_SIZE.x);

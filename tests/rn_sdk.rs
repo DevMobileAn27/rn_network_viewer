@@ -435,3 +435,73 @@ fn delayed_handshake_is_not_dropped_by_nonblocking_listener_inheritance() {
         .unwrap();
     wait(&mut server, |s| s.store().network().len() == 3);
 }
+
+#[test]
+fn applying_security_restarts_capture_preserves_history_and_rejects_old_token() {
+    use rn_network_viewer::{desktop::Action, desktop_host::DesktopApp, settings::AppSettings};
+    let dir = std::env::temp_dir().join(format!("rnv-security-host-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.json");
+    let mut settings = AppSettings::load(&path).unwrap();
+    settings
+        .set_viewer_config(&ServerConfig {
+            port: 0,
+            ..Default::default()
+        })
+        .unwrap();
+    let mut app = DesktopApp::with_diagnostics(settings, dir.join("diagnostics"));
+    let old_token = app.capture.config().token.clone();
+    let mut socket = connect(&app.capture);
+    push(&mut socket, fixture());
+    wait(&mut app.capture, |server| {
+        server.store().network().len() == 3
+    });
+    let config = ServerConfig {
+        token: rn_network_viewer::security::create_token().unwrap(),
+        limit_capture: false,
+        redact_sensitive_data: false,
+        ..app.capture.config().clone()
+    };
+    app.ui.settings.set_viewer_config(&config).unwrap();
+    app.dispatch(Action::ApplySecurity, 0);
+    assert!(app.capture.running());
+    assert_eq!(*app.capture.config(), config);
+    assert_eq!(app.capture.store().network().len(), 3);
+    assert_eq!(AppSettings::load(&path).unwrap().viewer_config(), config);
+    let mut request = app
+        .capture
+        .endpoint()
+        .unwrap()
+        .into_client_request()
+        .unwrap();
+    request.headers_mut().insert(
+        "authorization",
+        format!("Bearer {old_token}").parse().unwrap(),
+    );
+    assert!(
+        matches!(tungstenite::connect(request),Err(tungstenite::Error::Http(response)) if response.status().as_u16()==401)
+    );
+    drop(connect(&app.capture));
+    assert!(
+        app.ui
+            .server_config
+            .setup_code()
+            .contains("LIMIT_CAPTURE: false")
+    );
+    let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let invalid_restart = ServerConfig {
+        port: occupied.local_addr().unwrap().port(),
+        ..config.clone()
+    };
+    app.ui.set_server_config(invalid_restart.clone());
+    app.ui.settings.set_viewer_config(&invalid_restart).unwrap();
+    app.dispatch(Action::ApplySecurity, 0);
+    assert!(app.capture.running());
+    assert_eq!(*app.capture.config(), config);
+    assert_eq!(AppSettings::load(&path).unwrap().viewer_config(), config);
+    assert_eq!(app.ui.server_config, invalid_restart); // Keep the failed draft for correction.
+
+    drop(socket);
+    drop(app);
+    std::fs::remove_dir_all(dir).unwrap();
+}

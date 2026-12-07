@@ -48,6 +48,8 @@ impl Harness {
                 Some("mcp")
             } else if key == "check-app-updates" || key == "settings-updates" {
                 Some("about")
+            } else if key.starts_with("security-") {
+                Some("security")
             } else if key == "theme" || key == "language" || key == "font-size" {
                 Some("interface")
             } else {
@@ -87,11 +89,24 @@ impl Harness {
                 }
             }
         }
-        if self.ui.support.settings_open
-            && ["mcp-port", "language", "theme", "auto-detect"].contains(&key)
+        if (self.ui.support.settings_open
+            && (["mcp-port", "language", "theme", "auto-detect"].contains(&key)
+                || (key.starts_with("security-") && !key.starts_with("security-address:"))))
+            || (self.ui.probe.widgets.contains_key("sdk-setup-scroll")
+                && [
+                    "copy-sdk-setup",
+                    "copy-adb-reverse",
+                    "sdk-redact",
+                    "server-token",
+                ]
+                .contains(&key))
         {
             for _ in 0..12 {
-                let pane = self.ui.probe.widgets["settings-scroll"];
+                let pane = self.ui.probe.widgets[if self.ui.support.settings_open {
+                    "settings-scroll"
+                } else {
+                    "sdk-setup-scroll"
+                }];
                 let target = self.ui.probe.widgets[key];
                 if pane.contains_rect(target) {
                     break;
@@ -895,6 +910,10 @@ fn help_guide_has_compact_header_padding_and_current_connection_steps() {
         h.size = egui::vec2(width, height);
         h.ui.settings.set_language(lang).unwrap();
         h.click("help");
+        // Let the modal size animation settle for the longer connection guide.
+        for _ in 0..16 {
+            h.frame(vec![]);
+        }
         let bounds = h.ui.probe.widgets["help-modal"];
         let title = h.ui.probe.widgets["help-title"];
         let dismiss = h.ui.probe.widgets["help-dismiss"];
@@ -907,6 +926,16 @@ fn help_guide_has_compact_header_padding_and_current_connection_steps() {
         assert!(close.right() <= bounds.right() - 15.);
         assert!(close.center().x > bounds.center().x);
         assert!(h.ui.probe.support_text.contains("/rnv/network"));
+        assert!(
+            h.ui.probe
+                .support_text
+                .contains("adb reverse tcp:38940 tcp:38940")
+        );
+        assert!(h.ui.probe.support_text.contains(if lang == "vi" {
+            "Bảo mật"
+        } else {
+            "Security"
+        }));
         assert!(!h.ui.probe.support_text.contains("Settings → Connection"));
         assert!(!h.ui.probe.support_text.contains("Find apps discovers"));
         h.click("help-dismiss");
@@ -1457,6 +1486,17 @@ fn sdk_options_copy_native_boot_configuration_and_return_to_listener() {
     assert!(copied.contains("VIEWER_URL: \"ws://127.0.0.1:38940/rnv/network\""));
     assert!(copied.contains(rn_network_viewer::rn_server::DEFAULT_TOKEN));
     assert!(copied.contains("REDACT_SENSITIVE_DATA: true"));
+    let output = h.click("copy-adb-reverse");
+    assert!(
+        output
+            .platform_output
+            .commands
+            .iter()
+            .any(|command| matches!(
+                command,
+                egui::OutputCommand::CopyText(text) if text == "adb reverse tcp:38940 tcp:38940"
+            ))
+    );
     h.click("sdk-options-done");
     for _ in 0..8 {
         h.frame(vec![]);
@@ -1469,4 +1509,261 @@ fn sdk_options_copy_native_boot_configuration_and_return_to_listener() {
                 "ws://127.0.0.1:38940/rnv/network".into()
             ))
     );
+}
+
+#[test]
+fn security_redaction_persists_and_sdk_setup_follows_both_controls() {
+    use rn_network_viewer::settings::AppSettings;
+    let dir = std::env::temp_dir().join(format!("rnv-security-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.json");
+    let mut h = Harness::new();
+    h.ui = DesktopUi::new(AppSettings::load(&path).unwrap());
+    h.ui.settings.set_language("vi").unwrap();
+    h.click("settings");
+    h.click("settings-menu:security");
+    let output = h.frame(vec![]);
+    assert!(output.shapes.iter().any(|s| matches!(&s.shape,
+        egui::Shape::Text(t) if t.galley.text() == "Bảo mật"
+    )));
+    assert!(h.ui.server_config.redact_sensitive_data);
+    assert!(!h.ui.probe.widgets.contains_key("mcp-enabled"));
+    h.click("security-redact");
+    h.click("security-apply");
+    assert!(!h.ui.server_config.redact_sensitive_data);
+    assert!(
+        !AppSettings::load(&path)
+            .unwrap()
+            .viewer_config()
+            .redact_sensitive_data
+    );
+    let output = h.click("security-copy-sdk-setup");
+    assert!(
+        output
+            .platform_output
+            .commands
+            .iter()
+            .any(|command| matches!(
+                command,
+                egui::OutputCommand::CopyText(text) if text.contains("REDACT_SENSITIVE_DATA: false")
+            ))
+    );
+    h.click("settings-close");
+    h.click("manual-url");
+    h.click("sdk-options");
+    h.click("sdk-redact");
+    h.click("sdk-options-done");
+    h.click("manual-close");
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.click("security-apply");
+    h.click("settings-close");
+    h.click("manual-url");
+    h.click("sdk-options");
+    assert!(h.ui.server_config.redact_sensitive_data);
+    assert!(
+        AppSettings::load(&path)
+            .unwrap()
+            .viewer_config()
+            .redact_sensitive_data
+    );
+    let output = h.click("copy-sdk-setup");
+    assert!(
+        output
+            .platform_output
+            .commands
+            .iter()
+            .any(|command| matches!(
+                command,
+                egui::OutputCommand::CopyText(text) if text.contains("REDACT_SENSITIVE_DATA: true")
+            ))
+    );
+    h.click("sdk-options-done");
+    h.click("manual-close");
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.click("security-redact");
+    h.click("security-apply");
+    h.ui = DesktopUi::new(AppSettings::load(&path).unwrap());
+    assert!(!h.ui.server_config.redact_sensitive_data);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn security_controls_apply_drafts_rotate_tokens_and_mask_them_on_reopen() {
+    use rn_network_viewer::{desktop::Action, rn_server::DEFAULT_TOKEN, security::valid_token};
+    let mut h = Harness::new();
+    h.click("settings");
+    h.click("settings-menu:security");
+    for key in [
+        "security-lan",
+        "security-redact",
+        "security-limit",
+        "security-token",
+        "security-rotate-token",
+        "security-default-token",
+        "security-rotate-mcp-token",
+        "security-apply",
+    ] {
+        assert!(h.ui.probe.widgets.contains_key(key), "missing {key}");
+    }
+    h.click("security-limit");
+    h.click("security-rotate-token");
+    let token = h.ui.server_config.token.clone();
+    assert!(valid_token(&token));
+    assert_ne!(token, DEFAULT_TOKEN);
+    assert_eq!(h.ui.settings.viewer_config().token, DEFAULT_TOKEN);
+    let copied = h.click("security-copy-sdk-setup");
+    assert!(copied.platform_output.commands.iter().any(|c| matches!(c,egui::OutputCommand::CopyText(text) if text.contains(DEFAULT_TOKEN) && !text.contains(&token))));
+    h.ui.notifications.dismiss(false);
+    h.click("security-apply");
+    assert!(h.actions.contains(&Action::ApplySecurity));
+    assert_eq!(h.ui.settings.viewer_config().token, token);
+    assert!(!h.ui.settings.viewer_config().limit_capture);
+    h.click("security-token");
+    let masked = h.frame(vec![]);
+    assert!(
+        !masked
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().contains(&token)))
+    );
+    h.click("security-show-token");
+    let visible = h.frame(vec![]);
+    assert!(
+        visible
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().contains(&token)))
+    );
+    h.click("settings-close");
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.click("security-token");
+    let masked = h.frame(vec![]);
+    assert!(
+        !masked
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().contains(&token)))
+    );
+    let previous_mcp = h.ui.settings.mcp_token().to_owned();
+    h.actions.clear();
+    h.click("security-rotate-mcp-token");
+    assert_ne!(h.ui.settings.mcp_token(), previous_mcp);
+    assert!(valid_token(h.ui.settings.mcp_token()));
+    assert!(h.actions.contains(&Action::RetryMcp));
+    assert_eq!(h.ui.server_config.token, token);
+    h.ui.notifications.dismiss(false);
+    h.click("security-default-token");
+    h.click("security-apply");
+    assert_eq!(h.ui.settings.viewer_config().token, DEFAULT_TOKEN);
+}
+
+#[test]
+fn security_invalid_token_or_failed_save_does_not_apply_or_restart() {
+    use rn_network_viewer::settings::AppSettings;
+    let mut h = Harness::new();
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.ui.server_config.token = "invalid".into();
+    h.click("security-apply");
+    assert!(h.actions.is_empty());
+    assert_eq!(
+        h.ui.settings.viewer_config().token,
+        rn_network_viewer::rn_server::DEFAULT_TOKEN
+    );
+    h.ui.notifications.dismiss(false);
+    let missing = std::env::temp_dir()
+        .join(format!("rnv-security-missing-{}", std::process::id()))
+        .join("settings.json");
+    h.ui = DesktopUi::new(AppSettings::load(missing).unwrap());
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.click("security-limit");
+    h.click("security-apply");
+    assert!(h.actions.is_empty());
+    assert!(h.ui.settings.viewer_config().limit_capture);
+}
+
+#[test]
+fn security_lan_switch_subnet_and_ip_selection_follow_assigned_interfaces() {
+    let mut h = Harness::new();
+    h.click("settings");
+    h.click("settings-menu:security");
+    h.click("security-lan");
+    assert_ne!(h.ui.server_config.bind_address, "127.0.0.1");
+    assert!(h.ui.probe.widgets.contains_key("security-subnet"));
+    let addresses = h.ui.support.security.addresses.clone();
+    if let Some(first) = addresses.first() {
+        assert_eq!(&h.ui.server_config.bind_address, first);
+        h.ui.server_config.lan_cidr = format!("{first}/32");
+        h.click("security-apply");
+        assert_eq!(&h.ui.settings.viewer_config().bind_address, first);
+        if addresses.len() > 1 {
+            h.click("security-address");
+            h.click("security-address:1");
+            assert_eq!(h.ui.server_config.bind_address, addresses[1]);
+        }
+    } else {
+        h.click("security-apply");
+        assert!(h.actions.is_empty());
+    }
+    h.ui.notifications.dismiss(false);
+    h.click("security-lan");
+    h.click("security-apply");
+    assert_eq!(h.ui.settings.viewer_config().bind_address, "127.0.0.1");
+}
+
+#[test]
+fn sdk_copy_keeps_applied_credentials_while_a_security_draft_is_pending() {
+    let mut h = Harness::new();
+    h.click("manual-url");
+    h.click("sdk-options");
+    let draft_token = rn_network_viewer::security::create_token().unwrap();
+    h.ui.server_config.token = draft_token.clone();
+    let output = h.click("copy-sdk-setup");
+    assert!(output.platform_output.commands.iter().any(|c| matches!(c,egui::OutputCommand::CopyText(text) if text.contains(rn_network_viewer::rn_server::DEFAULT_TOKEN) && !text.contains(&draft_token))));
+    assert_eq!(h.ui.probe.notification_title, "Warning");
+}
+
+#[test]
+fn security_controls_stay_within_narrow_content_in_both_locales_and_themes() {
+    for (lang, dark) in [("en", false), ("vi", true)] {
+        let mut h = Harness::new();
+        h.size = egui::vec2(480., 600.);
+        h.ui.settings.set_language(lang).unwrap();
+        h.ui.settings.set_font_size(24.).unwrap();
+        h.ui.settings
+            .set_theme_mode(if dark {
+                rn_network_viewer::settings::ThemeMode::Dark
+            } else {
+                rn_network_viewer::settings::ThemeMode::Light
+            })
+            .unwrap();
+        h.click("settings");
+        h.click("settings-menu:security");
+        h.ui.support.security.addresses = vec!["192.168.100.200".into()];
+        h.click("security-lan");
+        for _ in 0..16 {
+            h.frame(vec![]);
+        }
+        let content = h.ui.probe.widgets["settings-content"];
+        for key in [
+            "security-address",
+            "security-subnet",
+            "security-token",
+            "security-default-token",
+            "security-rotate-token",
+            "security-rotate-mcp-token",
+            "security-apply",
+            "security-copy-sdk-setup",
+        ] {
+            let rect = h.ui.probe.widgets[key];
+            assert!(
+                rect.left() >= content.left() && rect.right() <= content.right() + 1.,
+                "{key}: {rect:?} outside {content:?}"
+            );
+        }
+    }
 }

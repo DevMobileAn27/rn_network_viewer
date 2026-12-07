@@ -13,6 +13,7 @@ pub mod image_body;
 
 pub mod body_color;
 
+pub mod security;
 pub mod settings;
 
 pub mod vm;
@@ -36,6 +37,7 @@ pub mod desktop_body;
 #[cfg(target_os = "macos")]
 mod image_thumbnail_macos;
 
+mod desktop_security;
 pub mod desktop_support;
 
 pub mod mcp;
