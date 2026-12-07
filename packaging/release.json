@@ -1,6 +1,6 @@
 {
-  "build": 9,
+  "build": 10,
   "identifier": "dev.quocan.rnNetworkViewer",
-  "notes": "- Chuyển RN Network Viewer sang Rust, dùng giao diện và công cụ từ Flutter Network Viewer.\n- Nhận network và console từ React Native SDK qua WebSocket, giữ app ID và update feed cũ.\n",
+  "notes": "- Phát hành RN Network Viewer 0.2.1 với desktop Rust và kết nối SDK React Native qua WebSocket/WSS.\n- Giữ nguyên app ID, tên app, khóa xác minh và đường cập nhật cũ.\n",
   "public_key": "LJAyUhVXTEyly+UC71Naq9360mMTV6+X9XSLRxzlm58="
 }

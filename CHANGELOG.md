@@ -53,3 +53,8 @@ Upgrade the React Native SDK at the same time and copy fresh setup from Settings
 - Added a React Native SDK WebSocket listener for Android/iOS network and console envelopes, pairing, LAN/TLS, retention limits and session presence.
 - Preserved RN Network Viewer naming, macOS bundle ID, Windows installer ID/executable/install path, original appcast URLs and both update public keys.
 - Replaced Flutter release workflows with Rust checks, native packaging and signed draft releases.
+
+## 0.2.1+10
+
+- Prepare the Rust desktop release for macOS Apple Silicon, macOS Intel and Windows x64.
+- Retain the existing app identity, signing trust anchors and update feeds.
