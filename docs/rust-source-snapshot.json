@@ -1,0 +1,171 @@
+{
+  "source": "flutter_network_viewer (rust) working tree",
+  "source_commit": "1ad8b61eccb9f349d0ecdbe11d6e5000a6cd4943",
+  "files": [
+    {
+      "path": "src/app_colors.rs",
+      "source_sha256": "b88a6c35a7d00db7f8e2562f430ec86cbd9848cdf8cf4eb0c04fe4684069446e",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/body_color.rs",
+      "source_sha256": "bea8cfb5b88efb94d2812f8f93d214f3da58451c4ae7455935e8aa3452e08865",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/capture.rs",
+      "source_sha256": "29b5ad6eab3c052993babf9883beb679ed9d74e2090c1514076808f8bd226259",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/console.rs",
+      "source_sha256": "97de78062a8a13b4d7f1b3d0c422ffee7b3e629f89bd6e3818c4933bd1faa15e",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/coordinator.rs",
+      "source_sha256": "9cb8deb1ea8d4cfb06e54ea69ac57144ab9d886e9a60d2397a263adfab0ad317",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/desktop.rs",
+      "source_sha256": "bc0a00e28e09d0217fca26ebf6ad75ec408a670e5981c9fd9e71b43ca5196665",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/desktop_body.rs",
+      "source_sha256": "3f48ded489576541c72f966ec1dabafae166ec08076d6d8edaeb7c2a99894a0d",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/desktop_help.json",
+      "source_sha256": "1d3c86b2e6e43664f0c2b657b9cc93d1fe7ab0a9626ea5dc57f2844e49ba1ea9",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/desktop_host.rs",
+      "source_sha256": "cee879a5988251ec5a6f8b338518eeebc586c191a743f22874410664be6a7b5e",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/desktop_json.rs",
+      "source_sha256": "4912d86d05e2a11baf2ae76e930c71732970d1f77513f3ad571681125ea5696a",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/desktop_network.rs",
+      "source_sha256": "bef3b8bc50d159964bcfcaa672ce123c0d3aad61a7e2ac06890827790b269130",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/desktop_shell.rs",
+      "source_sha256": "70825b8d01cc805eab299fc92659bbb6e53499dddb3b78da7e434872f670cbd6",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/desktop_style.rs",
+      "source_sha256": "866f5c303946532a7e47f149120f9254cf52f020989bbd6fbd69acc784778eb9",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/desktop_support.rs",
+      "source_sha256": "c79ec6955490d91c8003c14b5575de12c3279ee3d1b743625d27acbdb92960df",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/desktop_vi.json",
+      "source_sha256": "6f88e739a890d0ca0ff762beeb7ba5e18690b100fef0fdfbdb616da04d174e85",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/diagnostics.rs",
+      "source_sha256": "c9393b912b5f10f8e4e6637a59d862fe22dcb830e69e7a458ead2196f6345bf3",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/discovery.rs",
+      "source_sha256": "f987aaf9f8ad4c6bb279c6fbe7c7b50e4c88a5c7b8ca7b677076724f1b2e73e6",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/form_body.rs",
+      "source_sha256": "44202b5ea16c51e284446dbbb37db1e4b1393657c4cedf54dec945e37da28155",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/image_body.rs",
+      "source_sha256": "6dde91988fb7db1fea4d309dfd0448ee49e2fef04841b3e58e51c1104a674ee4",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/image_thumbnail_macos.rs",
+      "source_sha256": "d059b3199e2f797c291320e8fb072b3338640aa26de837d2c5d0399876057f24",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/json.rs",
+      "source_sha256": "4d7bf0a76837ea13ea807d4321c2f0c7be055bed49dd974980e51eb6d94b73a7",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/json_find.rs",
+      "source_sha256": "6f100d3e11e61feffda77f612f97299993111dcd9fa92a64775481a4725a28c0",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/lib.rs",
+      "source_sha256": "a4764ee8daa75057dd6f36fe422b856fea9a5c5b2b3285ff6f97f2a73d015264",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/lifecycle.rs",
+      "source_sha256": "a7dd8fd0b6e49f495b7021542a50d3dd7730a927a4793ded3e40407a6970fda9",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/main.rs",
+      "source_sha256": "affc4b92cdec34633dba182facdb6226ef34d4d80433c7b4982f63af43dd0130",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/mcp.rs",
+      "source_sha256": "1929237c8f1f7940715acedd28cca298d9357e514506c3f8fcd69073812c16bc",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/resources.rs",
+      "source_sha256": "0349b1c02561d5e6106312a01d9be56378098fb7ce3cb10305e7250d2238d7f5",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/settings.rs",
+      "source_sha256": "5efb535dde87a6ba2df855be96885d34af20a5e5b6aca2ba83c75c057eebbbbd",
+      "identical_after_branding": false
+    },
+    {
+      "path": "src/updater.rs",
+      "source_sha256": "1054126550ed9ed0bd8ceb3b6a3a2ef6b108ef57d93b90f49e450e455afbc88d",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/updater_windows.rs",
+      "source_sha256": "64cb08c6b4cd63d4eacc094ba1bd58a35b1f8bff6e6fd633ad291d171689a921",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/vintage.rs",
+      "source_sha256": "50952aed20c660a295c648af8484f3290f0f8503199cdbff84efe99b2c1a9253",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/vm.rs",
+      "source_sha256": "3c0f99b43bdc0c0e439ee0b316537486eae920e653134172455718dc4ac67e12",
+      "identical_after_branding": true
+    },
+    {
+      "path": "src/vm_worker.rs",
+      "source_sha256": "c0fdd88d36cf8e125ff290da3de69e670b15bd10a61593751a5eb8d09e0bbb19",
+      "identical_after_branding": true
+    }
+  ]
+}

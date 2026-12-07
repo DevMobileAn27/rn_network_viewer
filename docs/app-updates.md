@@ -1,48 +1,15 @@
-# Cập nhật ứng dụng
+# Desktop updates after the Rust migration
 
-App kiểm tra cập nhật khi mở và khi bấm **Settings → App updates → Check for updates**. Popup của Sparkle (macOS) hoặc WinSparkle (Windows) hiển thị phiên bản và nội dung release. Người dùng chọn tải/cài; app không tự cài âm thầm. Khi cài đặt, app đóng rồi mở lại. Xuất capture cần giữ trước khi cập nhật.
+The desktop app is built with Cargo. Version lives in `Cargo.toml`; the monotonic macOS build number, original bundle identifier, release notes and original Sparkle public key live in `packaging/release.json`. Windows file version in `native/windows.rc` must match both values. Initial Rust version is 0.2.0, build 9, upgrading from Flutter 0.1.7+8.
 
-Mỗi nền tảng/chip có feed riêng trong **GitHub Releases → latest**. Draft chưa được công khai nên không xuất hiện trong app. Trên Windows nên cài bản `windows-x64-setup.exe`; installer cài theo user, không yêu cầu quyền administrator. Bản chạy từ ZIP sẽ được chuyển sang bản cài tại `%LOCALAPPDATA%\Programs\RN Network Viewer` khi cập nhật.
+Retain the existing GitHub secrets `MACOS_UPDATE_PRIVATE_KEY` and `WINDOWS_UPDATE_PRIVATE_KEY`. Do not regenerate keys: already installed clients trust the old public keys in `updates/`. The Rust packaging and signing helpers validate those same keys. Private keys are never checked in.
 
-Các phiên bản cũ chưa tích hợp updater cần tải/cài thủ công một lần. Từ bản có updater trở đi mới có thể nhận bản tiếp theo trong app.
+The workflow `.github/workflows/checks.yml` tests and packages macOS ARM64, macOS Intel and Windows x64. Main-branch runs sign the ZIPs/Windows installer and upload `appcast-macos-arm64.xml`, `appcast-macos-x86_64.xml`, `appcast-windows-x64.xml`, packages and checksums to a draft `rust-v<version>` release. PR runs build unsigned packages without requiring signing secrets. Release signing fails when keys are missing or do not match.
 
-## Cấu hình ký cho maintainer (một lần)
+Review the draft and publish it as a stable latest release when ready. Old clients request `https://github.com/DevMobileAn27/rn_network_viewer/releases/latest/download/appcast-<platform>.xml`; the release tag and archive filenames do not need to match old versions because the signed appcast contains their exact download URLs.
 
-Public keys được lưu trong `updates/` và nhúng vào app. Private keys đã được tạo trong `.local/update-signing/` (Git ignore, quyền đọc giới hạn). Sao lưu hai file private này ở nơi riêng tư. Không đổi public key sau khi phát hành mà chưa có kế hoạch chuyển khóa.
+macOS bundle name `RN Network Viewer.app` and identifier `dev.quocan.rnNetworkViewer` are unchanged. Sparkle replaces the existing bundle. The Windows installer retains AppId `{41411C45-9022-4189-B2D5-4D4484C32376}`, `%LOCALAPPDATA%\Programs\RN Network Viewer`, shortcut name and `rn_network_viewer.exe`. WinSparkle uses the original DSA key and `/SILENT /NORESTART /SP-` installer arguments.
 
-Thêm hai **repository Actions secrets** tại **GitHub → Settings → Secrets and variables → Actions**:
+Native update dialogs own user confirmation, download and installation. The Rust controller starts background checks and displays a manual check in Settings. Tests exercise signatures and package identity using inert fixtures; they never install an update.
 
-| Secret | Nội dung file local |
-| --- | --- |
-| `MACOS_UPDATE_PRIVATE_KEY` | `.local/update-signing/macos_ed25519.key` |
-| `WINDOWS_UPDATE_PRIVATE_KEY` | `.local/update-signing/windows_dsa.pem` |
-
-Nếu dùng GitHub CLI đã đăng nhập:
-
-```sh
-gh secret set MACOS_UPDATE_PRIVATE_KEY --repo DevMobileAn27/rn_network_viewer < .local/update-signing/macos_ed25519.key
-gh secret set WINDOWS_UPDATE_PRIVATE_KEY --repo DevMobileAn27/rn_network_viewer < .local/update-signing/windows_dsa.pem
-```
-
-Khi cần tạo khóa cho một dự án mới, dùng `bash tool/generate_update_keys.sh` trên macOS. Script giữ nguyên khóa private đã có; không chạy để thay khóa của ứng dụng đã phát hành. Nếu đổi public key Sparkle, cần cập nhật cả `SUPublicEDKey` trong `macos/Runner/Info.plist`.
-
-Workflow yêu cầu secrets trước khi build release. Nó ký ZIP macOS bằng Ed25519, ký installer Windows theo giao thức WinSparkle 0.8.x, kiểm tra khóa ký khớp public key và tạo:
-
-- `appcast-macos-arm64.xml`
-- `appcast-macos-x86_64.xml`
-- `appcast-windows-x64.xml`
-- `rn-network-viewer-VERSION-windows-x64-setup.exe`
-
-Ba ZIP, installer, appcast và SHA256 được đính kèm draft. Khi Publish, app đọc feed từ bản latest. Không cần GitHub Pages hoặc server riêng.
-
-Chữ ký update xác minh file trước khi cài, khác với **Apple Developer ID/notarization** hoặc **Windows Authenticode**. Chứng chỉ nền tảng chưa được cấu hình; đây vẫn là giới hạn phân phối hiện tại và có thể gây cảnh báo hệ điều hành. Sandbox macOS vẫn bật; Sparkle dùng Installer XPC và hai mach lookup exception dành riêng cho bundle ID của app.
-
-## Kiểm thử trước khi phát hành rộng rãi
-
-1. Cấu hình secrets và phát hành bản đầu tiên có updater; cài thủ công trên cả Mac và Windows.
-2. Tăng version **và build number** (ví dụ `0.1.5+6` → `0.1.6+7`), điền release info rồi push.
-3. Giữ draft để kiểm tra: app chưa được thông báo cập nhật.
-4. Publish và đặt làm latest; trong app cũ bấm **Check for updates**.
-5. Thử Cancel/Later, tải lại, cài đặt và mở lại. Kiểm tra đúng kiến trúc và các cài đặt vẫn được giữ.
-
-Khi offline, feed chưa có, hoặc lỗi chữ ký, thao tác cần báo lỗi thay vì cài file không xác minh. Trạng thái kiểm tra được hiển thị trong Settings; lỗi từ kiểm tra nền không tự mở popup lỗi.
+A signed production update from an installed Flutter version still needs acceptance on macOS and Windows after CI produces the three signed packages. Local tests and metadata checks cannot prove a full installed-app replacement. No release has been published by this migration task.

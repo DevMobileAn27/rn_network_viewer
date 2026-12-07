@@ -46,3 +46,10 @@
 - Add security documentation, socket/TLS tests, dependency-update configuration and release download checksums.
 
 Upgrade the React Native SDK at the same time and copy fresh setup from Settings → Security. Existing SDKs without token support cannot connect. Existing screenshots predate the new Security panel.
+
+## 0.2.0+9 — Rust migration
+
+- Replaced the Flutter desktop runtime with the Rust/egui UI and shared tools from Flutter Network Viewer.
+- Added a React Native SDK WebSocket listener for Android/iOS network and console envelopes, pairing, LAN/TLS, retention limits and session presence.
+- Preserved RN Network Viewer naming, macOS bundle ID, Windows installer ID/executable/install path, original appcast URLs and both update public keys.
+- Replaced Flutter release workflows with Rust checks, native packaging and signed draft releases.

@@ -1,30 +1,107 @@
-name: Check pull request
-run-name: 'Check PR #${{ github.event.pull_request.number }} · ${{ github.event.pull_request.title }}'
-
+name: Rust checks, packages and draft release
 on:
+  push:
+    branches: [main]
   pull_request:
-  workflow_call:
-
+  workflow_dispatch:
 permissions:
   contents: read
-
-concurrency:
-  group: desktop-checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  checks:
-    name: Format, analyze and test
-    runs-on: ubuntu-latest
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            platform: macos-arm64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            platform: macos-x86_64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Test release metadata validation
-        run: python3 -m unittest discover -s tool -p 'test_*.py'
-      - uses: subosito/flutter-action@v2
+      - uses: actions/setup-python@v5
         with:
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test tool
-      - run: flutter analyze
-      - run: flutter test
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - run: cargo fetch --locked
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked --offline -- -D warnings
+      - run: cargo test --locked --offline --no-fail-fast
+      - run: python -B tools/test_f21_release.py
+      - run: python -B tools/test_draft_release.py
+      - run: python -B tools/test_upgrade_identity.py
+      - run: python -B tools/verify_updater_vendor.py
+      - if: runner.os == 'macOS'
+        run: python3 -B tools/test_f21_signer.py
+      - name: Package Rust preview
+        id: package
+        run: python -B tools/release.py package ${{ matrix.platform }} --github-output
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RNV_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:RNV_VERSION" "/DOutputName=rn-network-viewer-$($env:RNV_VERSION)-windows-x64-setup" packaging/windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Sign macOS update using the existing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && runner.os == 'macOS'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.MACOS_UPDATE_PRIVATE_KEY }}
+          RNV_VERSION: ${{ steps.package.outputs.version }}
+          RNV_PLATFORM: ${{ matrix.platform }}
+        run: python3 -B tools/release.py feed "$RNV_PLATFORM" "dist/rn-network-viewer-${RNV_VERSION}-${RNV_PLATFORM}.zip" --legacy
+      - name: Sign Windows update using the existing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && runner.os == 'Windows'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.WINDOWS_UPDATE_PRIVATE_KEY }}
+          RNV_VERSION: ${{ steps.package.outputs.version }}
+        run: python -B tools/release.py feed windows-x64 "dist/rn-network-viewer-${env:RNV_VERSION}-windows-x64-setup.exe" --legacy
+      - run: python -B tools/release.py manifest dist
+      - run: python -B tools/release.py verify dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-preview-${{ steps.package.outputs.version }}-${{ matrix.platform }}
+          path: |
+            dist/*.zip
+            dist/*.exe
+            dist/appcast-*.xml
+            dist/*.sha256
+            dist/SHA256SUMS.txt
+            dist/*-status.json
+            dist/release-notes.md
+          if-no-files-found: error
+  draft-release:
+    name: Create or update draft release
+    needs: desktop
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: rust-draft-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rust-preview-*
+          path: release-artifacts
+      - name: Verify packages and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/draft_release.py release-artifacts

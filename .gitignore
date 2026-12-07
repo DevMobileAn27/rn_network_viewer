@@ -60,3 +60,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+/target/
+/dist/
+/draft-assets/
+__pycache__/
+*.pyc
+/docs/artifacts/

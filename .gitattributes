@@ -1,0 +1,5 @@
+# Preserve the byte-for-byte updater files verified by vendor/SHA256SUMS.
+/vendor/** -text -whitespace
+
+# Keep upstream font license text unchanged.
+/assets/fonts/**/OFL.txt -whitespace
