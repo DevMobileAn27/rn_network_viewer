@@ -1,4 +1,4 @@
-//! Shared Ventura-inspired colors. These fixed sRGB tokens do not query native macOS.
+//! Neutral desktop surfaces with the original Viewer green accents. Fixed sRGB tokens.
 use crate::desktop_style::Palette;
 use eframe::egui::Color32;
 
@@ -12,7 +12,7 @@ pub const LIGHT: Palette = Palette {
     text: rgb(0x1D1D1F),
     muted: rgb(0x6E6E73),
     line: rgb(0xD2D2D7),
-    accent: rgb(0x007AFF),
+    accent: rgb(0x08785D),
     on_accent: Color32::WHITE,
 };
 pub const DARK: Palette = Palette {
@@ -22,8 +22,8 @@ pub const DARK: Palette = Palette {
     text: rgb(0xF5F5F7),
     muted: rgb(0x98989D),
     line: rgb(0x48484A),
-    accent: rgb(0x0A84FF),
-    on_accent: Color32::WHITE,
+    accent: rgb(0x63DDBB),
+    on_accent: rgb(0x1D1D1F),
 };
 // Punctuation, key, string, number, boolean, collection, null: seven roles.
 pub const JSON_LIGHT: [Color32; 7] = [
@@ -45,8 +45,8 @@ pub const JSON_DARK: [Color32; 7] = [
     DARK.muted,
 ];
 // Information, success, warning, error.
-pub const NOTICE_LIGHT: [Color32; 4] = [LIGHT.accent, rgb(0x34C759), rgb(0xFF9500), rgb(0xFF3B30)];
-pub const NOTICE_DARK: [Color32; 4] = [DARK.accent, rgb(0x30D158), rgb(0xFF9F0A), rgb(0xFF453A)];
+pub const NOTICE_LIGHT: [Color32; 4] = [rgb(0x007AFF), rgb(0x34C759), rgb(0xFF9500), rgb(0xFF3B30)];
+pub const NOTICE_DARK: [Color32; 4] = [rgb(0x0A84FF), rgb(0x30D158), rgb(0xFF9F0A), rgb(0xFF453A)];
 pub const FIND_ACTIVE: Color32 = rgb(0xFF9500);
 pub const FIND_OTHER: Color32 = rgb(0xFFE29A);
 pub const FIND_TEXT: Color32 = Color32::BLACK;

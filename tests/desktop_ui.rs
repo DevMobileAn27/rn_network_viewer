@@ -3486,7 +3486,7 @@ fn icon_text_gaps_are_four_pixels_in_header_search_and_settings() {
 }
 
 #[test]
-fn ventura_palette_is_applied_to_production_controls_selection_and_json_in_both_modes() {
+fn viewer_green_palette_is_applied_to_production_controls_selection_and_json_in_both_modes() {
     use rn_network_viewer::settings::ThemeMode;
     for (mode, bg, surface, control, text, muted, line, accent) in [
         (
@@ -3497,7 +3497,7 @@ fn ventura_palette_is_applied_to_production_controls_selection_and_json_in_both_
             0x1D1D1F,
             0x6E6E73,
             0xD2D2D7,
-            0x007AFF,
+            0x08785D,
         ),
         (
             ThemeMode::Dark,
@@ -3507,7 +3507,7 @@ fn ventura_palette_is_applied_to_production_controls_selection_and_json_in_both_
             0xF5F5F7,
             0x98989D,
             0x48484A,
-            0x0A84FF,
+            0x63DDBB,
         ),
     ] {
         let rgb = |v: u32| egui::Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8);
@@ -3538,7 +3538,7 @@ fn ventura_palette_is_applied_to_production_controls_selection_and_json_in_both_
         let visuals = h.ctx.style().visuals.clone();
         assert_eq!(visuals.panel_fill, rgb(bg));
         assert_eq!(visuals.selection.bg_fill, rgb(accent));
-        assert_eq!(visuals.selection.stroke.color, egui::Color32::WHITE);
+        assert_eq!(visuals.selection.stroke.color, p.on_accent);
         assert_eq!(visuals.hyperlink_color, rgb(accent));
         let search = h.ui.probe.widgets["search-frame"];
         assert!(out.shapes.iter().any(
@@ -3550,7 +3550,7 @@ fn ventura_palette_is_applied_to_production_controls_selection_and_json_in_both_
         assert!(out.shapes.iter().any(
             |s| matches!(&s.shape, egui::Shape::Rect(r) if r.rect==row && r.fill==rgb(accent))
         ));
-        assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if row.contains(t.pos) && t.galley.text().starts_with("/orders") && t.galley.job.sections[0].format.color==egui::Color32::WHITE)));
+        assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if row.contains(t.pos) && t.galley.text().starts_with("/orders") && t.galley.job.sections[0].format.color==p.on_accent)));
         use rn_network_viewer::desktop_support::NoticeKind;
         for (kind, light, dark) in [
             (NoticeKind::Info, 0x007AFF, 0x0A84FF),
