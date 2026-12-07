@@ -6,8 +6,45 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: rust-desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: '1'
 jobs:
+  preflight:
+    name: Validate release configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate version, build, identity and updater checksums
+        id: release
+        run: python -B tools/release.py prepare --output "${{ runner.temp }}/release-metadata" --github-output
+      - name: Require existing update signing secrets for a release build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          MACOS_UPDATE_PRIVATE_KEY: ${{ secrets.MACOS_UPDATE_PRIVATE_KEY }}
+          WINDOWS_UPDATE_PRIVATE_KEY: ${{ secrets.WINDOWS_UPDATE_PRIVATE_KEY }}
+        run: |
+          python - <<'PYTHON'
+          import os
+          names = ('MACOS_UPDATE_PRIVATE_KEY', 'WINDOWS_UPDATE_PRIVATE_KEY')
+          missing = [name for name in names if not os.environ.get(name, '').strip()]
+          if missing:
+              raise SystemExit('Missing repository secrets: ' + ', '.join(missing))
+          PYTHON
   desktop:
+    name: Build ${{ matrix.platform }}
+    needs: preflight
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +70,10 @@ jobs:
           components: rustfmt, clippy
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
+      # Keep the native runner shell; Git Bash can shadow the MSVC linker.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
       - run: cargo fetch --locked
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked --offline -- -D warnings
@@ -40,9 +81,12 @@ jobs:
       - run: python -B tools/test_f21_release.py
       - run: python -B tools/test_draft_release.py
       - run: python -B tools/test_upgrade_identity.py
+      - run: python -B tools/test_update_channel.py
       - run: python -B tools/verify_updater_vendor.py
       - if: runner.os == 'macOS'
-        run: python3 -B tools/test_f21_signer.py
+        run: |
+          python3 -B tools/test_f20_integrity.py
+          python3 -B tools/test_f21_signer.py
       - name: Package Rust preview
         id: package
         run: python -B tools/release.py package ${{ matrix.platform }} --github-output
@@ -52,7 +96,9 @@ jobs:
         env:
           RNV_VERSION: ${{ steps.package.outputs.version }}
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:RNV_VERSION" "/DOutputName=rn-network-viewer-$($env:RNV_VERSION)-windows-x64-setup" packaging/windows.iss
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is required on the Windows runner.' }
+          & $compiler "/DAppVersion=$env:RNV_VERSION" "/DOutputName=rn-network-viewer-$($env:RNV_VERSION)-windows-x64-setup" packaging/windows.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Sign macOS update using the existing key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && runner.os == 'macOS'
@@ -61,6 +107,17 @@ jobs:
           RNV_VERSION: ${{ steps.package.outputs.version }}
           RNV_PLATFORM: ${{ matrix.platform }}
         run: python3 -B tools/release.py feed "$RNV_PLATFORM" "dist/rn-network-viewer-${RNV_VERSION}-${RNV_PLATFORM}.zip" --legacy
+      - name: Locate OpenSSL without changing the MSVC linker PATH
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $command = Get-Command openssl -ErrorAction SilentlyContinue
+          $openssl = if ($command) { $command.Source } else {
+            @("$env:ProgramFiles\Git\usr\bin\openssl.exe", "$env:ProgramFiles\Git\mingw64\bin\openssl.exe") |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $openssl) { throw 'OpenSSL is required to sign Windows appcasts.' }
+          "RNV_OPENSSL=$openssl" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Sign Windows update using the existing key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && runner.os == 'Windows'
         env:
@@ -81,11 +138,24 @@ jobs:
             dist/*-status.json
             dist/release-notes.md
           if-no-files-found: error
+          retention-days: 7
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-failure-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: |
+            docs/artifacts/**/*.log
+            docs/artifacts/**/*.json
+            dist/*-status.json
+          if-no-files-found: ignore
+          retention-days: 7
   draft-release:
     name: Create or update draft release
     needs: desktop
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: read

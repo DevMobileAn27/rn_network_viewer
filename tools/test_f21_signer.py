@@ -6,6 +6,10 @@ import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 class Signer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        (ROOT/'docs/artifacts/f21').mkdir(parents=True, exist_ok=True)
+
     def test_real_helper_signs_verifiable_bytes_and_rejects_wrong_anchor(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'docs/artifacts/f21') as folder:
             folder=Path(folder); archive=folder/'inert'; archive.write_bytes('Rust test — không phải installer'.encode('utf-8'))

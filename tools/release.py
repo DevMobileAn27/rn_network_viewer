@@ -89,15 +89,17 @@ def sign_archive(archive,platform,private_key):
     if platform.startswith('macos-'):
         sig=subprocess.check_output(['swift','-module-cache-path',str(ROOT/'target/swift-cache'),str(ROOT/'tools/sign_macos_update.swift'),str(archive),meta['public_key']],input=private_key.encode('utf-8')).decode('utf-8').strip()
         return 'edSignature',sig
+    openssl=os.environ.get('RNV_OPENSSL', 'openssl')
     with tempfile.TemporaryDirectory(dir=ROOT/'target') as folder:
         key=Path(folder)/'private.pem'; key.write_text(private_key,encoding='utf-8'); key.chmod(0o600)
-        public=subprocess.check_output(['openssl','dsa','-in',str(key),'-pubout'],stderr=subprocess.DEVNULL)
-        if public.strip()!=(ROOT/'native/windows_dsa_pub.pem').read_bytes().strip(): raise ValueError('Private key mismatches embedded DSA trust anchor')
+        public=subprocess.check_output([openssl,'dsa','-in',str(key),'-pubout'],stderr=subprocess.DEVNULL)
+        expected=(ROOT/'native/windows_dsa_pub.pem').read_bytes()
+        if public.replace(b'\r\n',b'\n').strip()!=expected.replace(b'\r\n',b'\n').strip(): raise ValueError('Private key mismatches embedded DSA trust anchor')
         # WinSparkle 0.8.x signs SHA1(archive) with SHA1+DSA, per vendor sign_update.
         digest=hashlib.sha1(archive.read_bytes()).digest()
-        signature=subprocess.check_output(['openssl','dgst','-sha1','-sign',str(key)],input=digest)
+        signature=subprocess.check_output([openssl,'dgst','-sha1','-sign',str(key)],input=digest)
         sigfile=Path(folder)/'signature'; sigfile.write_bytes(signature)
-        subprocess.run(['openssl','dgst','-sha1','-verify',str(ROOT/'native/windows_dsa_pub.pem'),'-signature',str(sigfile)],input=digest,check=True,stdout=subprocess.DEVNULL)
+        subprocess.run([openssl,'dgst','-sha1','-verify',str(ROOT/'native/windows_dsa_pub.pem'),'-signature',str(sigfile)],input=digest,check=True,stdout=subprocess.DEVNULL)
         return 'dsaSignature',base64.b64encode(signature).decode('ascii')
 
 
@@ -205,12 +207,20 @@ def package(platform,output,identity=None):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
+    p=sub.add_parser('prepare'); p.add_argument('--output',type=Path,default=ROOT/'dist'); p.add_argument('--github-output',action='store_true')
     p=sub.add_parser('package'); p.add_argument('platform',choices=PLATFORMS); p.add_argument('--output',type=Path,default=ROOT/'dist'); p.add_argument('--identity'); p.add_argument('--github-output',action='store_true',help='Append validated package outputs to GITHUB_OUTPUT after a successful build')
     p=sub.add_parser('feed'); p.add_argument('platform',choices=PLATFORMS); p.add_argument('archive',type=Path); p.add_argument('--legacy',action='store_true',help='Use the appcast filename requested by the Flutter updater')
     p=sub.add_parser('manifest'); p.add_argument('directory',type=Path)
     p=sub.add_parser('verify'); p.add_argument('manifest',type=Path)
     args=parser.parse_args()
-    if args.command=='package':
+    if args.command=='prepare':
+        meta=metadata(ROOT)
+        verify(ROOT/'vendor')
+        prepare(meta,args.output)
+        if args.github_output:
+            with Path(os.environ['GITHUB_OUTPUT']).open('a',encoding='utf-8',newline='') as stream:
+                stream.write((args.output/'actions-output.txt').read_text(encoding='utf-8'))
+    elif args.command=='package':
         args.output.mkdir(parents=True,exist_ok=True); print(package(args.platform,args.output,args.identity))
         if args.github_output:
             with Path(os.environ['GITHUB_OUTPUT']).open('a',encoding='utf-8',newline='') as stream:

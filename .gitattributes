@@ -3,3 +3,8 @@
 
 # Keep upstream font license text unchanged.
 /assets/fonts/**/OFL.txt -whitespace
+
+# Trust anchors must retain the same PEM bytes on Windows checkouts.
+/native/windows_dsa_pub.pem text eol=lf
+/updates/windows_dsa_pub.pem text eol=lf
+/updates/macos_ed25519.pub text eol=lf

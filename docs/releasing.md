@@ -7,3 +7,15 @@
 5. Kiểm tra draft, test nâng cấp từ app Flutter cũ trên hai hệ điều hành, rồi publish stable/latest để URL appcast cũ nhận phiên bản mới.
 
 Workflow không ghi đè release đã publish. Lần chạy PR không yêu cầu signing secrets và chỉ tạo artifact. Quyền `contents: write` chỉ cấp cho job tạo draft. Chi tiết định danh, khóa và feed tại [app-updates.md](app-updates.md).
+
+## CI build matrix
+
+| Artifact | Runner | Rust target |
+| --- | --- | --- |
+| macOS Apple Silicon ZIP | `macos-15` | `aarch64-apple-darwin` |
+| macOS Intel ZIP | `macos-15-intel` | `x86_64-apple-darwin` |
+| Windows x64 ZIP + installer | `windows-latest` | `x86_64-pc-windows-msvc` |
+
+Preflight validates Cargo version, Windows resource/build, app identity and vendored checksums before any platform builds. Main-branch release runs also require the existing signing secrets before starting the matrix. PR/other-branch manual runs test and package without signing or creating a release. Run **Actions → Rust checks, packages and draft release → Run workflow** to build all three targets.
+
+Each platform runs fmt, clippy, Rust tests and release/identity tests, then stages its own package and checksum manifest. macOS additionally exercises Sparkle signature verification. Windows uses the native PowerShell/MSVC environment, validates Inno Setup 6, and resolves OpenSSL by absolute path without prepending Git's tools to the linker PATH. The draft job starts only after all three platforms succeed and verifies their packages, appcasts and checksums before creating/updating a draft. Nothing is published automatically.

@@ -17,6 +17,25 @@ import release
 ROOT = Path(__file__).resolve().parents[1]
 
 class ReleaseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        (ROOT/'docs/artifacts/f21').mkdir(parents=True, exist_ok=True)
+
+    def test_ci_prepare_validates_metadata_without_building_and_preserves_outputs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder=Path(folder); output=folder/'metadata'; github=folder/'github-output'
+            github.write_text('existing=value\n', encoding='utf-8')
+            argv=['release.py','prepare','--output',str(output),'--github-output']
+            with patch.object(sys,'argv',argv), patch.dict(os.environ,{'GITHUB_OUTPUT':str(github)}), patch.object(release.subprocess,'run') as build:
+                release.main()
+            build.assert_not_called()
+            self.assertEqual(github.read_text(encoding='utf-8'), 'existing=value\n'+(output/'actions-output.txt').read_text(encoding='utf-8'))
+            with patch.object(sys,'argv',argv), patch.dict(os.environ,{'GITHUB_OUTPUT':str(github)}), patch.object(release,'metadata',side_effect=ValueError('Windows version mismatch')):
+                before=github.read_bytes()
+                with self.assertRaisesRegex(ValueError,'Windows version mismatch'):
+                    release.main()
+                self.assertEqual(github.read_bytes(),before)
+
     def test_package_appends_github_outputs_as_utf8_after_success(self):
         with tempfile.TemporaryDirectory() as folder:
             folder=Path(folder); output=folder/'dist'; github=folder/'github-output'
@@ -42,6 +61,26 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'build failed'):
                     release.main()
             self.assertEqual(github.read_text(encoding='utf-8'),'existing=value\n')
+
+    def test_windows_signing_uses_selected_openssl_and_preserves_trust_across_line_endings(self):
+        meta=release.metadata(ROOT)
+        public=(ROOT/'native/windows_dsa_pub.pem').read_bytes().replace(b'\r\n',b'\n')
+        with tempfile.TemporaryDirectory() as folder:
+            folder=Path(folder); (folder/'target').mkdir(); (folder/'native').mkdir()
+            (folder/'native/windows_dsa_pub.pem').write_bytes(public.replace(b'\n',b'\r\n'))
+            archive=folder/'installer.exe'; archive.write_bytes(b'inert installer')
+            selected='C:/Program Files/Git/usr/bin/openssl.exe'
+            with patch.object(release,'ROOT',folder), patch.object(release,'metadata',return_value=meta), patch.dict(os.environ,{'RNV_OPENSSL':selected}):
+                with patch.object(release.subprocess,'check_output',side_effect=[public,b'signature']) as command, patch.object(release.subprocess,'run') as verify:
+                    kind,signature=release.sign_archive(archive,'windows-x64','fixture private key')
+                    self.assertEqual((kind,signature),('dsaSignature',base64.b64encode(b'signature').decode()))
+                    self.assertTrue(all(call.args[0][0]==selected for call in command.call_args_list))
+                    self.assertEqual(verify.call_args.args[0][0],selected)
+                with patch.object(release.subprocess,'check_output',return_value=b'wrong trust anchor') as command, patch.object(release.subprocess,'run') as verify:
+                    with self.assertRaisesRegex(ValueError,'mismatches embedded DSA'):
+                        release.sign_archive(archive,'windows-x64','wrong private key')
+                    self.assertEqual(command.call_count,1)
+                    verify.assert_not_called()
 
     def test_windows_preflight_accepts_msvc_and_rejects_git_link(self):
         with tempfile.TemporaryDirectory() as folder:
