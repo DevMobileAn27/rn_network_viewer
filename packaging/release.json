@@ -1,6 +1,6 @@
 {
-  "build": 11,
+  "build": 12,
   "identifier": "dev.quocan.rnNetworkViewer",
-  "notes": "- Bổ sung đầy đủ Cài đặt → Bảo mật: bật/tắt LAN, chọn IP/subnet, ẩn dữ liệu nhạy cảm và giới hạn capture.\n- Quản lý pairing token: hiện/ẩn, dùng mặc định hoặc tạo token mới; áp dụng và khởi động lại listener.\n- MCP dùng bearer token riêng; tạo lại token sẽ vô hiệu hóa token và phiên cũ. Client MCP từ bản Rust cũ cần sao chép lại cấu hình Codex/Claude.\n- Cập nhật hướng dẫn Android emulator/USB với adb reverse, kiểm tra token và sao chép cấu hình đã áp dụng.\n- Giữ nguyên app ID, khóa xác minh và các đường cập nhật hiện có.\n",
+  "notes": "- Rút gọn hướng dẫn sử dụng: cài SDK, tích hợp init, kết nối Android bằng adb reverse và rebuild app.\n- Hiển thị lệnh trong khung riêng với nút Copy; làm nổi bật đường dẫn, liên kết và phím tắt.\n- Đổi switch trong MCP, Bảo mật và cấu hình SDK thành dropdown On/Off hoặc Enable/Disable; giữ nhãn Enable MCP cố định.\n- Khôi phục màu primary xanh lá như app cũ, hỗ trợ giao diện sáng/tối và cửa sổ hẹp.\n",
   "public_key": "LJAyUhVXTEyly+UC71Naq9360mMTV6+X9XSLRxzlm58="
 }

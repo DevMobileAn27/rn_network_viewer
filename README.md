@@ -71,7 +71,7 @@ MCP is opt-in in Settings. It exposes the same five read-only capture tools as t
 
 ## Updating existing installations
 
-The current Rust release is version **0.2.2**, build **11**. Existing app identity and trust anchors are preserved:
+The current Rust release is version **0.2.3**, build **12**. Existing app identity and trust anchors are preserved:
 
 | Item | Retained value |
 | --- | --- |

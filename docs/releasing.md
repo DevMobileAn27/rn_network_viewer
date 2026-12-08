@@ -20,10 +20,17 @@ Preflight validates Cargo version, Windows resource/build, app identity and vend
 
 Each platform runs fmt, clippy, Rust tests and release/identity tests, then stages its own package and checksum manifest. macOS additionally exercises Sparkle signature verification. Windows uses the native PowerShell/MSVC environment, validates Inno Setup 6, and resolves OpenSSL by absolute path without prepending Git's tools to the linker PATH. The draft job starts only after all three platforms succeed and verifies their packages, appcasts and checksums before creating/updating a draft. Nothing is published automatically.
 
-## Bản 0.2.2+11
+## Bản 0.2.3+12
 
-- Version Cargo: `0.2.2`; build macOS và Windows: `11`; draft tag: `rust-v0.2.2`.
+- Version Cargo: `0.2.3`; build macOS và Windows: `12`; draft tag: `rust-v0.2.3`.
 - Metadata và release notes nằm trong `packaging/release.json`; workflow tự lấy version nên không cần sửa tên artifact thủ công.
 - Chạy thủ công workflow trên nhánh tính năng để kiểm tra ba nền tảng; nhánh này chỉ tạo artifact. Sau khi merge/push lên `main`, workflow mới ký feed và tạo draft release.
-- Kiểm tra trong artifact: trang Bảo mật, LAN/IP/subnet, bật/tắt capture, tạo lại token, và cấu hình Codex/Claude có bearer token. Client MCP từ bản Rust cũ cần sao chép lại cấu hình.
+- Kiểm tra trong artifact: dropdown On/Off và Enable/Disable tại MCP, Bảo mật và cấu hình SDK; nhãn Enable MCP cố định; trạng thái lưu đúng sau khi mở lại.
+- Kiểm tra hướng dẫn ngắn gọn, các khung lệnh với nút Copy bên phải, lệnh `adb reverse tcp:38940 tcp:38940`, liên kết và phím tắt; kiểm tra màu primary xanh lá ở giao diện sáng/tối.
+- Kiểm tra cấu hình Codex/Claude có bearer token; client MCP từ bản Rust cũ cần sao chép lại cấu hình.
 - Khi thay đổi cấu hình SDK, bấm **Áp dụng và khởi động lại**, sao chép cấu hình SDK đã áp dụng rồi reload app.
+
+### Kiểm tra cục bộ cho 0.2.3+12
+
+- Preflight metadata/checksum, fmt, Clippy và 428 kiểm thử Rust đạt; các kiểm thử socket được chạy ngoài sandbox để mở cổng localhost.
+- Bộ Python đạt 39/41. Hai kiểm thử gọi Sparkle `sign_update --verify` bị macOS kết thúc bằng `SIGKILL`, kể cả ngoài sandbox. Cần xác minh lại hai kiểm thử này trên runner macOS của GitHub Actions trước khi phát hành.
