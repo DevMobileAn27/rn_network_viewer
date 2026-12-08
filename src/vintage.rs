@@ -417,14 +417,28 @@ pub fn dropdown_row(
     let value = ui
         .painter()
         .layout_no_wrap(label.into(), font.clone(), p.text);
-    let title = ui.painter().layout_no_wrap(title.into(), font, p.text);
+    let value_width = options
+        .iter()
+        .map(|(_, label)| {
+            ui.painter()
+                .layout_no_wrap((*label).into(), font.clone(), p.text)
+                .size()
+                .x
+        })
+        .fold(0.0_f32, f32::max);
+    let title = ui.painter().layout(
+        title.into(),
+        font,
+        p.text,
+        (ui.available_width() - value_width - 44.).max(1.),
+    );
     let height = value.size().y.max(title.size().y) + 8.;
     let (row, _) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), height),
         egui::Sense::hover(),
     );
     let button = egui::Rect::from_min_max(
-        egui::pos2(row.right() - value.size().x - 32., row.top()),
+        egui::pos2(row.right() - value_width - 32., row.top()),
         row.max,
     );
     let response = ui
@@ -440,7 +454,10 @@ pub fn dropdown_row(
         title.size(),
     );
     let value_rect = egui::Rect::from_min_size(
-        egui::pos2(button.left() + 8., row.center().y - value.size().y / 2.),
+        egui::pos2(
+            button.right() - value.size().x - 24.,
+            row.center().y - value.size().y / 2.,
+        ),
         value.size(),
     );
     let arrows = egui::Rect::from_center_size(
@@ -699,59 +716,36 @@ pub fn loading(ui: &mut egui::Ui, count: usize) -> LoadingResponse {
         active,
     }
 }
-pub const SWITCH_SIZE: egui::Vec2 = egui::vec2(44., 22.);
-
-/// A Ventura-style vector switch shared by every OS and the widget gallery.
-pub fn toggle(ui: &mut egui::Ui, value: &mut bool) -> Response {
-    // Draw directly: the square action wrapper would add a rectangular backing.
-    let (rect, mut response) = ui.allocate_exact_size(SWITCH_SIZE, egui::Sense::click());
-    let p = desktop_style::Palette::of(ui.ctx());
-    if response.clicked() {
-        *value = !*value;
-        response.mark_changed();
+/// A boolean setting with explicit choices, shared by settings and the gallery.
+/// Opening or dismissing the menu does not change the value.
+pub fn bool_dropdown(
+    ui: &mut egui::Ui,
+    probe: &mut UiProbe,
+    key: &str,
+    title: &str,
+    value: &mut bool,
+    enable_disable: bool,
+) -> bool {
+    let ctx = ui.ctx().clone();
+    let off = crate::desktop_support::tr(&ctx, if enable_disable { "Disable" } else { "Off" });
+    let on = crate::desktop_support::tr(&ctx, if enable_disable { "Enable" } else { "On" });
+    let off_key = format!("{key}:off");
+    let on_key = format!("{key}:on");
+    let before = *value;
+    if let Some(index) = dropdown_row(
+        ui,
+        probe,
+        key,
+        title,
+        &[
+            (off_key.as_str(), off.as_str()),
+            (on_key.as_str(), on.as_str()),
+        ],
+        usize::from(*value),
+    ) {
+        *value = index == 1;
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, response.enabled(), *value, "")
-    });
-    let t = ui.ctx().animate_bool_with_time(response.id, *value, 0.12);
-    let off = if ui.visuals().dark_mode {
-        crate::app_colors::SWITCH_OFF_DARK
-    } else {
-        crate::app_colors::SWITCH_OFF_LIGHT
-    };
-    let mut track = off.lerp_to_gamma(p.accent, t);
-    let mut thumb = crate::app_colors::SWITCH_THUMB;
-    if !response.enabled() {
-        track = track.lerp_to_gamma(p.background, 0.55);
-        thumb = thumb.lerp_to_gamma(p.background, 0.35);
-    }
-    ui.painter().rect_filled(rect, 11, track);
-    if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect.expand(2.),
-            13,
-            Stroke::new(1.5_f32, p.accent),
-            egui::StrokeKind::Outside,
-        );
-    }
-    let knob = egui::Rect::from_center_size(
-        egui::pos2(
-            egui::lerp(rect.left() + 15. ..=rect.right() - 15., t),
-            rect.center().y,
-        ),
-        egui::vec2(26., 18.),
-    );
-    ui.painter().rect_filled(
-        knob.translate(egui::vec2(0., 0.5)),
-        9,
-        crate::app_colors::SWITCH_SHADOW,
-    );
-    ui.painter().rect_filled(knob, 9, thumb);
-    if response.enabled() {
-        response.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        response
-    }
+    before != *value
 }
 
 fn heading(ui: &mut egui::Ui, index: &str, title: &str, subtitle: &str) {
@@ -1162,9 +1156,15 @@ impl VintageDemo {
             {
                 ui.label(e.to_string());
             }
+            bool_dropdown(
+                ui,
+                probe,
+                "vintage-switch",
+                "MCP / capture",
+                &mut self.enabled,
+                true,
+            );
             ui.horizontal_wrapped(|ui| {
-                ui.label("MCP / capture toggle");
-                probe.record("vintage-switch", toggle(ui, &mut self.enabled));
                 probe.record(
                     "vintage-checkbox",
                     hover_action(ui, |ui, _| ui.checkbox(&mut self.check, "Checkbox")),

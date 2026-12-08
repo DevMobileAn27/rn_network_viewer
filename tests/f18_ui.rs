@@ -42,6 +42,10 @@ impl Harness {
             },
         )
     }
+    fn select_bool(&mut self, key: &str, value: bool) {
+        self.click(key);
+        self.click(&format!("{key}:{}", if value { "on" } else { "off" }));
+    }
     fn click(&mut self, key: &str) -> egui::FullOutput {
         if self.ui.support.settings_open && !key.starts_with("settings-menu:") {
             let page = if key.starts_with("mcp-") || key == "settings-mcp" {
@@ -178,7 +182,7 @@ fn mcp_inputs_validate_persist_retry_and_copy() {
     }
     assert!(!h.ui.settings.values().mcp_enabled);
     replace(&mut h, "mcp-port", "0");
-    h.click("mcp-enabled");
+    h.select_bool("mcp-enabled", true);
     assert_eq!(h.ui.settings.values().mcp_port, 38943);
     assert!(!h.ui.settings.values().mcp_enabled);
     assert!(h.actions.is_empty());
@@ -186,7 +190,7 @@ fn mcp_inputs_validate_persist_retry_and_copy() {
     h.ui.notifications.dismiss(false);
 
     replace(&mut h, "mcp-port", "40123");
-    h.click("mcp-enabled");
+    h.select_bool("mcp-enabled", true);
     let saved = AppSettings::load(&path).unwrap();
     assert!(saved.values().mcp_enabled);
     assert_eq!(saved.values().mcp_port, 40123);
@@ -235,7 +239,7 @@ fn mcp_inputs_validate_persist_retry_and_copy() {
         h.ui.notifications.dismiss(false);
     }
     replace(&mut h, "mcp-port", "0");
-    h.click("mcp-enabled");
+    h.select_bool("mcp-enabled", false);
     let saved = AppSettings::load(&path).unwrap();
     assert!(!saved.values().mcp_enabled);
     assert_eq!(saved.values().mcp_port, 40124);
@@ -289,9 +293,9 @@ fn mcp_narrow_locales_themes_scroll() {
                 h.ui.notifications.dismiss(false);
             }
             assert!(h.ui.probe.support_text.contains(if lang == "vi" {
-                "Tắt MCP"
+                "Tắt"
             } else {
-                "MCP disabled"
+                "Disable"
             }));
             assert_eq!(h.ctx.style().visuals.dark_mode, dark);
         }
@@ -314,62 +318,29 @@ fn opening_settings_keeps_language_controls_visible_and_clickable() {
 }
 
 #[test]
-fn mcp_switch_uses_macos_capsules_in_both_themes_and_keeps_save_behavior() {
+fn mcp_dropdown_requires_an_explicit_choice_in_both_themes() {
     for theme in [ThemeMode::Light, ThemeMode::Dark] {
         let mut h = Harness::new();
         h.ui.settings.set_theme_mode(theme).unwrap();
         h.click("settings");
         h.click("settings-menu:mcp");
         for enabled in [false, true, false] {
-            if h.ui.settings.values().mcp_enabled != enabled {
-                h.click("mcp-enabled");
+            let before = h.ui.settings.values().mcp_enabled;
+            h.actions.clear();
+            h.click("mcp-enabled");
+            assert_eq!(h.ui.settings.values().mcp_enabled, before);
+            assert!(h.actions.is_empty());
+            for key in ["mcp-enabled:off", "mcp-enabled:on"] {
+                assert!(h.ui.probe.widgets.contains_key(key));
             }
-            for _ in 0..12 {
-                h.time += 0.02;
-                h.frame(vec![]);
-            }
-            let output = h.frame(vec![]);
-            let rect = h.ui.probe.widgets["mcp-enabled"];
-            assert_eq!(rect.size(), egui::vec2(44., 22.));
-            let track = output
-                .shapes
-                .iter()
-                .find_map(|s| match &s.shape {
-                    egui::Shape::Rect(r)
-                        if r.rect == rect && r.corner_radius == egui::CornerRadius::same(11) =>
-                    {
-                        Some(r)
-                    }
-                    _ => None,
-                })
-                .expect("rounded track in production Settings");
-            assert!(track.stroke.is_empty());
-            let palette = rn_network_viewer::desktop_style::Palette::of(&h.ctx);
-            if enabled {
-                assert_eq!(track.fill, palette.accent);
-            }
-            let thumb = output
-                .shapes
-                .iter()
-                .find_map(|s| match &s.shape {
-                    egui::Shape::Rect(r)
-                        if rect.contains_rect(r.rect)
-                            && r.fill == egui::Color32::WHITE
-                            && r.rect.size() == egui::vec2(26., 18.) =>
-                    {
-                        Some(r)
-                    }
-                    _ => None,
-                })
-                .expect("white capsule thumb");
-            assert_eq!(thumb.corner_radius, egui::CornerRadius::same(9));
-            assert!((thumb.rect.center().y - rect.center().y).abs() < 0.1);
-            if enabled {
-                assert!(thumb.rect.center().x > rect.center().x);
+            h.click(if enabled {
+                "mcp-enabled:on"
             } else {
-                assert!(thumb.rect.center().x < rect.center().x);
-            }
+                "mcp-enabled:off"
+            });
             assert_eq!(h.ui.settings.values().mcp_enabled, enabled);
+            assert_eq!(h.actions.len(), usize::from(before != enabled));
+            assert!(!h.ui.probe.widgets.contains_key("mcp-enabled-popup"));
         }
     }
 }
@@ -658,6 +629,46 @@ fn settings_sidebar_icons_use_eighty_percent_of_centered_square_tiles() {
                     .length()
                     < 0.6
             );
+        }
+    }
+}
+
+#[test]
+fn mcp_label_stays_enable_mcp_when_dropdown_changes() {
+    for lang in ["en", "vi"] {
+        let mut h = Harness::new();
+        h.ui.settings.set_language(lang).unwrap();
+        h.click("settings");
+        h.click("settings-menu:mcp");
+        for enabled in [false, true, false] {
+            if h.ui.settings.values().mcp_enabled != enabled {
+                h.select_bool("mcp-enabled", enabled);
+            }
+            let output = h.frame(vec![]);
+            let label = if lang == "vi" {
+                "Bật MCP"
+            } else {
+                "Enable MCP"
+            };
+            let status = if lang == "vi" {
+                if enabled { "Bật" } else { "Tắt" }
+            } else if enabled {
+                "Enable"
+            } else {
+                "Disable"
+            };
+            for expected in [label, status] {
+                assert!(
+                    output.shapes.iter().any(
+                        |s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==expected)
+                    ),
+                    "missing {expected}"
+                );
+            }
+            assert!(
+                h.ui.probe.widgets["mcp-label"].right() <= h.ui.probe.widgets["mcp-enabled"].left()
+            );
+            assert!(!h.ui.probe.support_text.contains("MCP disabled"));
         }
     }
 }

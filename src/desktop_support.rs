@@ -165,7 +165,7 @@ pub fn tr_language(language: &str, text: &str) -> String {
     }
     text.into()
 }
-fn help(ctx: &egui::Context, key: &str) -> String {
+pub(crate) fn help(ctx: &egui::Context, key: &str) -> String {
     static TABLE: OnceLock<serde_json::Value> = OnceLock::new();
     let lang = if ctx.data(|d| d.get_temp::<bool>(locale_id()).unwrap_or(false)) {
         "vi"
@@ -588,65 +588,7 @@ impl SupportUi {
                         .id_salt("help-scroll")
                         .max_height((ctx.content_rect().height() - 180.).max(40.))
                         .show(ui, |ui| {
-                            for section in [
-                                "Connect", "Network", "Console", "Json", "Capture", "Security",
-                            ] {
-                                let title = help(ctx, &format!("help{section}Title"));
-                                let body = help(ctx, &format!("help{section}Body"));
-                                egui::Frame::NONE
-                                    .inner_margin(egui::Margin::symmetric(0, 8))
-                                    .show(ui, |ui| {
-                                        ui.horizontal_top(|ui| {
-                                            ui.spacing_mut().item_spacing.x =
-                                                crate::desktop_style::ICON_TEXT_GAP;
-                                            let icon = match section {
-                                                "Connect" => 0xe380,
-                                                "Network" => 0xe627,
-                                                "Console" => 0xf0589,
-                                                "Json" => 0xf02ff,
-                                                "Security" => 0xe32a,
-                                                _ => 0xf05b,
-                                            };
-                                            let (rect, _) = ui.allocate_exact_size(
-                                                egui::vec2(24., 24.),
-                                                egui::Sense::hover(),
-                                            );
-                                            ui.painter().rect_filled(
-                                                rect,
-                                                0,
-                                                crate::desktop_style::Palette::of(ui.ctx()).accent,
-                                            );
-                                            crate::desktop_style::paint_icon(
-                                                ui.painter(),
-                                                rect.center(),
-                                                icon,
-                                                16.,
-                                                crate::desktop_style::Palette::of(ui.ctx())
-                                                    .on_accent,
-                                            );
-                                            ui.vertical(|ui| {
-                                                ui.label(egui::RichText::new(title).font(
-                                                    crate::desktop_style::semibold(
-                                                        crate::desktop_style::font_size(ui.ctx()),
-                                                    ),
-                                                ));
-                                                ui.add(
-                                                    egui::Label::new(
-                                                        egui::RichText::new(&body)
-                                                            .font(egui::FontId::proportional(
-                                                                crate::desktop_style::font_size(
-                                                                    ui.ctx(),
-                                                                ),
-                                                            ))
-                                                            .color(palette.muted),
-                                                    )
-                                                    .wrap(),
-                                                );
-                                            });
-                                        });
-                                    });
-                                probe.support_text.push_str(&body);
-                            }
+                            crate::desktop_help::show(ui, &settings.viewer_config(), probe);
                         });
                     probe
                         .widgets
@@ -900,67 +842,46 @@ impl SupportUi {
                                     }
                                     if self.settings_page == 1 {
                                         let mcp = settings_section(ui, |ui| {
-                                            ui.scope(|ui| {
-                                                ui.spacing_mut().interact_size.y =
-                                                    crate::vintage::SWITCH_SIZE
-                                                        .y
-                                                        .max(crate::desktop_style::font_size(ctx));
-                                                let row = ui.horizontal(|ui| {
-                                                    ui.with_layout(
-                                                        egui::Layout::right_to_left(
-                                                            egui::Align::Center,
-                                                        ),
-                                                        |ui| {
-                                                            let mut enabled =
-                                                                settings.values().mcp_enabled;
-                                                            if probe
-                                                                .record(
-                                                                    "mcp-enabled",
-                                                                    settings_switch(
-                                                                        ui,
-                                                                        &mut enabled,
-                                                                        None,
-                                                                    ),
-                                                                )
-                                                                .changed()
-                                                            {
-                                                                apply_mcp(
-                                                                    settings,
-                                                                    &self.mcp_port,
-                                                                    enabled,
-                                                                    ctx,
-                                                                    notices,
-                                                                    actions,
-                                                                );
-                                                            }
-                                                            let status = tr(
-                                                                ctx,
-                                                                if !settings.values().mcp_enabled {
-                                                                    "MCP disabled"
-                                                                } else if self.mcp_status.running {
-                                                                    "MCP listening"
-                                                                } else {
-                                                                    "Server stopped"
-                                                                },
-                                                            );
-                                                            ui.label(
-                                                            egui::RichText::new(&status)
-                                                                .size(
-                                                                    crate::desktop_style::font_size(
-                                                                        ui.ctx(),
-                                                                    ),
-                                                                )
-                                                                .color(palette.muted),
-                                                        );
-                                                            probe.support_text.push_str(&status);
-                                                        },
-                                                    );
-                                                });
-                                                probe.widgets.insert(
-                                                    "mcp-status-row".into(),
-                                                    row.response.rect,
+                                            let mut enabled = settings.values().mcp_enabled;
+                                            if crate::vintage::bool_dropdown(
+                                                ui,
+                                                probe,
+                                                "mcp-enabled",
+                                                &tr(ctx, "Enable MCP"),
+                                                &mut enabled,
+                                                true,
+                                            ) {
+                                                apply_mcp(
+                                                    settings,
+                                                    &self.mcp_port,
+                                                    enabled,
+                                                    ctx,
+                                                    notices,
+                                                    actions,
                                                 );
-                                            });
+                                            }
+                                            for (alias, suffix) in [
+                                                ("mcp-label", "title"),
+                                                ("mcp-state", "value"),
+                                                ("mcp-status-row", "row"),
+                                            ] {
+                                                if let Some(rect) = probe
+                                                    .widgets
+                                                    .get(&format!("mcp-enabled-{suffix}"))
+                                                    .copied()
+                                                {
+                                                    probe.widgets.insert(alias.into(), rect);
+                                                }
+                                            }
+                                            probe.support_text.push_str(&tr(ctx, "Enable MCP"));
+                                            probe.support_text.push_str(&tr(
+                                                ctx,
+                                                if settings.values().mcp_enabled {
+                                                    "Enable"
+                                                } else {
+                                                    "Disable"
+                                                },
+                                            ));
                                             ui.add_space(12.);
                                             if ui.available_width() >= 680. {
                                                 ui.horizontal_top(|ui| {
@@ -1287,38 +1208,6 @@ fn settings_button(ui: &mut egui::Ui, label: &str, filled: bool) -> egui::Respon
             .corner_radius(crate::desktop_style::BUTTON_RADIUS),
         )
     })
-}
-pub(crate) fn settings_switch(
-    ui: &mut egui::Ui,
-    value: &mut bool,
-    label: Option<&str>,
-) -> egui::Response {
-    ui.horizontal(|ui| {
-        if label.is_none() {
-            ui.set_width(crate::vintage::SWITCH_SIZE.x);
-        }
-        if let Some(label) = label {
-            ui.allocate_ui_with_layout(
-                egui::vec2((ui.available_width() - 64.).max(20.), 48.),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(label)
-                                .size(crate::desktop_style::font_size(ui.ctx())),
-                        )
-                        .wrap()
-                        .halign(egui::Align::Min),
-                    );
-                },
-            );
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            crate::vintage::toggle(ui, value)
-        })
-        .inner
-    })
-    .inner
 }
 fn apply_mcp(
     settings: &mut AppSettings,

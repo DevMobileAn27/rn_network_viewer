@@ -42,6 +42,10 @@ impl Harness {
             },
         )
     }
+    fn select_bool(&mut self, key: &str, value: bool) {
+        self.click(key);
+        self.click(&format!("{key}:{}", if value { "on" } else { "off" }));
+    }
     fn click(&mut self, key: &str) -> egui::FullOutput {
         if self.ui.support.settings_open && !key.starts_with("settings-menu:") {
             let page = if key.starts_with("mcp-") || key == "settings-mcp" {
@@ -91,7 +95,7 @@ impl Harness {
         }
         if (self.ui.support.settings_open
             && (["mcp-port", "language", "theme", "auto-detect"].contains(&key)
-                || (key.starts_with("security-") && !key.starts_with("security-address:"))))
+                || (key.starts_with("security-") && !key.contains(':'))))
             || (self.ui.probe.widgets.contains_key("sdk-setup-scroll")
                 && [
                     "copy-sdk-setup",
@@ -124,6 +128,32 @@ impl Harness {
                 ]);
                 for _ in 0..6 {
                     self.time += 0.02;
+                    self.frame(vec![]);
+                }
+            }
+        }
+        if self.ui.support.help_open
+            && (key.starts_with("help-copy-") || key.starts_with("help-link:"))
+        {
+            for _ in 0..20 {
+                let pane = self.ui.probe.widgets["help-scroll"];
+                let target = self.ui.probe.widgets[key];
+                if pane.contains_rect(target) {
+                    break;
+                }
+                self.frame(vec![
+                    Event::PointerMoved(pane.center()),
+                    Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(
+                            0.,
+                            (pane.center().y - target.center().y).clamp(-350., 350.),
+                        ),
+                        modifiers: Modifiers::NONE,
+                    },
+                ]);
+                for _ in 0..8 {
+                    self.time += 0.03;
                     self.frame(vec![]);
                 }
             }
@@ -925,17 +955,23 @@ fn help_guide_has_compact_header_padding_and_current_connection_steps() {
         assert!(dismiss.center().x > title.center().x);
         assert!(close.right() <= bounds.right() - 15.);
         assert!(close.center().x > bounds.center().x);
-        assert!(h.ui.probe.support_text.contains("/rnv/network"));
+        assert!(
+            h.ui.probe
+                .support_text
+                .contains("npm install @quocandev27/rn_network_debugger")
+        );
         assert!(
             h.ui.probe
                 .support_text
                 .contains("adb reverse tcp:38940 tcp:38940")
         );
         assert!(h.ui.probe.support_text.contains(if lang == "vi" {
-            "Bảo mật"
+            "Bật MCP"
         } else {
-            "Security"
+            "Enable MCP"
         }));
+        assert!(!h.ui.probe.support_text.contains("IPv4"));
+        assert!(!h.ui.probe.support_text.contains("subnet"));
         assert!(!h.ui.probe.support_text.contains("Settings → Connection"));
         assert!(!h.ui.probe.support_text.contains("Find apps discovers"));
         h.click("help-dismiss");
@@ -1528,7 +1564,7 @@ fn security_redaction_persists_and_sdk_setup_follows_both_controls() {
     )));
     assert!(h.ui.server_config.redact_sensitive_data);
     assert!(!h.ui.probe.widgets.contains_key("mcp-enabled"));
-    h.click("security-redact");
+    h.select_bool("security-redact", false);
     h.click("security-apply");
     assert!(!h.ui.server_config.redact_sensitive_data);
     assert!(
@@ -1551,7 +1587,7 @@ fn security_redaction_persists_and_sdk_setup_follows_both_controls() {
     h.click("settings-close");
     h.click("manual-url");
     h.click("sdk-options");
-    h.click("sdk-redact");
+    h.select_bool("sdk-redact", true);
     h.click("sdk-options-done");
     h.click("manual-close");
     h.click("settings");
@@ -1582,7 +1618,7 @@ fn security_redaction_persists_and_sdk_setup_follows_both_controls() {
     h.click("manual-close");
     h.click("settings");
     h.click("settings-menu:security");
-    h.click("security-redact");
+    h.select_bool("security-redact", false);
     h.click("security-apply");
     h.ui = DesktopUi::new(AppSettings::load(&path).unwrap());
     assert!(!h.ui.server_config.redact_sensitive_data);
@@ -1607,7 +1643,7 @@ fn security_controls_apply_drafts_rotate_tokens_and_mask_them_on_reopen() {
     ] {
         assert!(h.ui.probe.widgets.contains_key(key), "missing {key}");
     }
-    h.click("security-limit");
+    h.select_bool("security-limit", false);
     h.click("security-rotate-token");
     let token = h.ui.server_config.token.clone();
     assert!(valid_token(&token));
@@ -1628,7 +1664,7 @@ fn security_controls_apply_drafts_rotate_tokens_and_mask_them_on_reopen() {
             .iter()
             .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().contains(&token)))
     );
-    h.click("security-show-token");
+    h.select_bool("security-show-token", true);
     let visible = h.frame(vec![]);
     assert!(
         visible
@@ -1680,7 +1716,7 @@ fn security_invalid_token_or_failed_save_does_not_apply_or_restart() {
     h.ui = DesktopUi::new(AppSettings::load(missing).unwrap());
     h.click("settings");
     h.click("settings-menu:security");
-    h.click("security-limit");
+    h.select_bool("security-limit", false);
     h.click("security-apply");
     assert!(h.actions.is_empty());
     assert!(h.ui.settings.viewer_config().limit_capture);
@@ -1691,7 +1727,7 @@ fn security_lan_switch_subnet_and_ip_selection_follow_assigned_interfaces() {
     let mut h = Harness::new();
     h.click("settings");
     h.click("settings-menu:security");
-    h.click("security-lan");
+    h.select_bool("security-lan", true);
     assert_ne!(h.ui.server_config.bind_address, "127.0.0.1");
     assert!(h.ui.probe.widgets.contains_key("security-subnet"));
     let addresses = h.ui.support.security.addresses.clone();
@@ -1710,7 +1746,7 @@ fn security_lan_switch_subnet_and_ip_selection_follow_assigned_interfaces() {
         assert!(h.actions.is_empty());
     }
     h.ui.notifications.dismiss(false);
-    h.click("security-lan");
+    h.select_bool("security-lan", false);
     h.click("security-apply");
     assert_eq!(h.ui.settings.viewer_config().bind_address, "127.0.0.1");
 }
@@ -1744,9 +1780,25 @@ fn security_controls_stay_within_narrow_content_in_both_locales_and_themes() {
         h.click("settings");
         h.click("settings-menu:security");
         h.ui.support.security.addresses = vec!["192.168.100.200".into()];
-        h.click("security-lan");
+        h.select_bool("security-lan", true);
         for _ in 0..16 {
             h.frame(vec![]);
+        }
+        for key in [
+            "security-lan",
+            "security-redact",
+            "security-limit",
+            "security-show-token",
+            "security-show-mcp-token",
+        ] {
+            let row = h.ui.probe.widgets[&format!("{key}-row")];
+            let title = h.ui.probe.widgets[&format!("{key}-title")];
+            let value = h.ui.probe.widgets[&format!("{key}-value")];
+            assert!(row.contains_rect(title), "{key} title overflows its row");
+            assert!(
+                title.right() + 8. <= value.left(),
+                "{key} title overlaps its value"
+            );
         }
         let content = h.ui.probe.widgets["settings-content"];
         for key in [
@@ -1765,5 +1817,64 @@ fn security_controls_stay_within_narrow_content_in_both_locales_and_themes() {
                 "{key}: {rect:?} outside {content:?}"
             );
         }
+    }
+}
+
+#[test]
+fn quick_start_commands_copy_exact_text_and_use_separate_views() {
+    for (lang, dark, width) in [("en", false, 1200.), ("vi", true, 480.)] {
+        let mut h = Harness::new();
+        h.size = egui::vec2(width, 700.);
+        h.ui.settings.set_language(lang).unwrap();
+        h.ui.settings
+            .set_theme_mode(if dark {
+                rn_network_viewer::settings::ThemeMode::Dark
+            } else {
+                rn_network_viewer::settings::ThemeMode::Light
+            })
+            .unwrap();
+        let mut config = h.ui.settings.viewer_config();
+        config.port = 39876;
+        config.redact_sensitive_data = false;
+        h.ui.settings.set_viewer_config(&config).unwrap();
+        h.click("help");
+        for _ in 0..20 {
+            h.frame(vec![]);
+        }
+        for (key, text) in [
+            ("install", "npm install @quocandev27/rn_network_debugger"),
+            ("adb", "adb reverse tcp:39876 tcp:39876"),
+            ("run-android", "npx react-native run-android"),
+            ("run-ios", "npx pod-install && npx react-native run-ios"),
+        ] {
+            let output = h.click(&format!("help-copy-{key}"));
+            assert!(
+                output
+                    .platform_output
+                    .commands
+                    .iter()
+                    .any(|c| matches!(c,egui::OutputCommand::CopyText(value) if value==text))
+            );
+            let block = h.ui.probe.widgets[&format!("help-command-block:{key}")];
+            let button = h.ui.probe.widgets[&format!("help-copy-{key}")];
+            assert!(block.contains_rect(button));
+            assert!((block.right() - button.right() - 8.).abs() < 2.);
+            assert!(block.right() <= width);
+            h.ui.notifications.dismiss(false);
+        }
+        let output = h.click("help-copy-init");
+        assert!(output.platform_output.commands.iter().any(
+            |c| matches!(c,egui::OutputCommand::CopyText(value) if value==&config.setup_code())
+        ));
+        h.ui.notifications.dismiss(false);
+        let output = h.click("help-copy-library-link");
+        assert!(output.platform_output.commands.iter().any(|c| matches!(c,egui::OutputCommand::CopyText(value) if value=="https://www.npmjs.com/package/@quocandev27/rn_network_debugger")));
+        assert!(
+            h.ui.probe
+                .widgets
+                .contains_key("help-highlight:json-shortcut")
+        );
+        assert!(h.ui.probe.widgets.contains_key("help-link-block:library"));
+        assert!(!h.ui.probe.support_text.contains("IPv4"));
     }
 }

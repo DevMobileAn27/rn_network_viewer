@@ -1,4 +1,6 @@
 {
+  "On": "Bật",
+  "Off": "Tắt",
   "Setting": "Cài đặt",
   "Copy manual MCP for Codex": "Sao chép MCP thủ công cho Codex",
   "Copy manual MCP for Claude": "Sao chép MCP thủ công cho Claude",
@@ -124,7 +126,6 @@
   "Listening": "Đang lắng nghe",
   "Other formats": "Định dạng khác",
   "Enable MCP": "Bật MCP",
-  "Disabled": "Đã tắt",
   "MCP port": "Cổng MCP",
   "Endpoint": "Đường dẫn",
   "Copy JSON config": "Sao chép cấu hình JSON",
@@ -316,5 +317,9 @@
   "Could not prepare MCP credentials. Reset the MCP token in Security settings.": "Không thể chuẩn bị thông tin xác thực MCP. Hãy tạo lại token MCP trong cài đặt Bảo mật.",
   "Pairing token must contain 43 letters, digits, underscores or hyphens.": "Pairing token phải gồm 43 chữ cái, chữ số, dấu gạch dưới hoặc dấu gạch ngang.",
   "Enter an explicit private IPv4 subnet, e.g. 192.168.1.0/24.": "Nhập subnet IPv4 nội bộ cụ thể, ví dụ 192.168.1.0/24.",
-  "LAN address must belong to the selected private subnet.": "Địa chỉ LAN phải thuộc subnet nội bộ đã chọn."
+  "LAN address must belong to the selected private subnet.": "Địa chỉ LAN phải thuộc subnet nội bộ đã chọn.",
+  "Enable": "Bật",
+  "Disable": "Tắt",
+  "Android emulator / USB: connect your device, then run:": "Android emulator / USB: kết nối thiết bị, rồi chạy:",
+  "Reload the app after updating SDK setup.": "Reload app sau khi cập nhật code init."
 }

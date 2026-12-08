@@ -54,17 +54,14 @@ impl SecurityUi {
             self.refresh(ui, notices);
         }
         let mut lan = config.bind_address != "127.0.0.1";
-        if probe
-            .record(
-                "security-lan",
-                super::desktop_support::settings_switch(
-                    ui,
-                    &mut lan,
-                    Some(&tr(&ctx, "Allow LAN connections")),
-                ),
-            )
-            .changed()
-        {
+        if crate::vintage::bool_dropdown(
+            ui,
+            probe,
+            "security-lan",
+            &tr(&ctx, "Allow LAN connections"),
+            &mut lan,
+            true,
+        ) {
             if lan {
                 config.bind_address = if self.addresses.contains(&self.last_lan_address) {
                     self.last_lan_address.clone()
@@ -150,21 +147,22 @@ impl SecurityUi {
             );
         }
         ui.add_space(12.);
-        probe.record(
+        crate::vintage::bool_dropdown(
+            ui,
+            probe,
             "security-redact",
-            super::desktop_support::settings_switch(
-                ui,
-                &mut config.redact_sensitive_data,
-                Some(&tr(&ctx, "Hide sensitive data")),
-            ),
+            &tr(&ctx, "Hide sensitive data"),
+            &mut config.redact_sensitive_data,
+            false,
         );
-        probe.record(
+        ui.add_space(8.);
+        crate::vintage::bool_dropdown(
+            ui,
+            probe,
             "security-limit",
-            super::desktop_support::settings_switch(
-                ui,
-                &mut config.limit_capture,
-                Some(&tr(&ctx, "Limit capture")),
-            ),
+            &tr(&ctx, "Limit capture"),
+            &mut config.limit_capture,
+            false,
         );
         ui.add_space(8.);
         ui.label(tr(&ctx,"Redaction hides sensitive values in the SDK. Capture limits bound payload size, event rate and retained history."));
@@ -180,15 +178,14 @@ impl SecurityUi {
                     .desired_width(f32::INFINITY),
             ),
         );
-        if probe
-            .record(
-                "security-show-token",
-                ui.checkbox(&mut self.show_pairing_token, tr(&ctx, "Show pairing token")),
-            )
-            .changed()
-        {
-            ctx.request_repaint();
-        }
+        crate::vintage::bool_dropdown(
+            ui,
+            probe,
+            "security-show-token",
+            &tr(&ctx, "Show pairing token"),
+            &mut self.show_pairing_token,
+            false,
+        );
         ui.horizontal_wrapped(|ui| {
             if probe
                 .record(
@@ -233,9 +230,13 @@ impl SecurityUi {
                     .desired_width(f32::INFINITY),
             ),
         );
-        probe.record(
+        crate::vintage::bool_dropdown(
+            ui,
+            probe,
             "security-show-mcp-token",
-            ui.checkbox(&mut self.show_mcp_token, tr(&ctx, "Show MCP token")),
+            &tr(&ctx, "Show MCP token"),
+            &mut self.show_mcp_token,
+            false,
         );
         if probe
             .record(

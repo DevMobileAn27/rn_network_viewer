@@ -4,56 +4,39 @@ Native Rust desktop viewer for [`@quocandev27/rn_network_debugger`](https://gith
 
 Download from [GitHub Releases](https://github.com/DevMobileAn27/rn_network_viewer/releases/latest).
 
-## Connect a React Native app
+## Quick start
 
-1. Install the SDK with `npm install @quocandev27/rn_network_debugger`, then rebuild the native app (run `pod install` for iOS).
-2. Open RN Network Viewer. The SDK listener starts at `ws://127.0.0.1:38940/rnv/network`.
-3. Open **SDK connection → SDK setup & connection options → Copy SDK setup**. Paste the generated development-only boot code into your app entry point:
+1. Install the SDK in your React Native project:
 
-```js
-if (__DEV__) {
-  const {bootRNNetworkDebugger} = require('@quocandev27/rn_network_debugger');
-  bootRNNetworkDebugger({
-    VIEWER_URL: 'ws://127.0.0.1:38940/rnv/network',
-    VIEWER_TOKEN: 'rnv_default_pairing_token_for_local_dev_001',
-    REDACT_SENSITIVE_DATA: true,
-    LIMIT_CAPTURE: true,
-  });
-}
-```
+   ```sh
+   npm install @quocandev27/rn_network_debugger
+   ```
 
-Use the setup copied from your running Viewer: `VIEWER_TOKEN` must match its **Pairing token**. The token above is the default; if you change it, choose **Save & listen**, copy fresh setup and reload the React Native app.
+2. Open Viewer → **SDK connection → SDK setup & connection options → Copy SDK setup**. Paste the code into `index.js`, before `AppRegistry.registerComponent`.
 
-### Choose the device connection
+3. For an Android emulator or USB device, connect it and run:
 
-| Device | SDK `VIEWER_URL` | Setup |
-| --- | --- | --- |
-| iOS Simulator on the same Mac | `ws://127.0.0.1:38940/rnv/network` | Keep the default Viewer listener. |
-| Android Emulator, direct connection | `ws://10.0.2.2:38940/rnv/network` | Change only the SDK URL host to `10.0.2.2`; keep the Viewer listener at `127.0.0.1`. No `adb reverse` is needed. |
-| Android Emulator or Android device over USB, using ADB | `ws://127.0.0.1:38940/rnv/network` | Run the port forwarding command below before starting or reloading the app. |
-| Physical device over Wi-Fi | `ws://<computer-private-ip>:38940/rnv/network` | Set the Viewer URL to the computer's assigned private IPv4 address and configure its actual LAN CIDR (for example `192.168.1.0/24`). Choose **Save & listen**, then copy fresh SDK setup. |
+   ```sh
+   adb reverse tcp:38940 tcp:38940
+   ```
 
-For the ADB connection, run:
+4. Rebuild and run your app.
 
-```sh
-adb reverse tcp:38940 tcp:38940
-```
+   Android:
 
-This forwards port `38940` on Android to the Viewer on your computer. Without it, `127.0.0.1` in the Android app points to Android itself. Run the command again after restarting the emulator/device or reconnecting if the mapping is lost. Check the mapping with `adb reverse --list`. If multiple devices are connected, use `adb devices` to find the serial and run `adb -s <serial> reverse tcp:38940 tcp:38940`. If you changed the Viewer port, replace both `38940` values and update the SDK URL.
+   ```sh
+   npx react-native run-android
+   ```
 
-The SDK also supports resolving the host from Metro when an explicit `VIEWER_URL` is omitted.
+   iOS:
 
-### If no app or logs appear
+   ```sh
+   npx pod-install && npx react-native run-ios
+   ```
 
-1. Ensure the Viewer listener is running (the toolbar shows **Stop listener**).
-2. Check the SDK URL against the device connection table. For Android using `127.0.0.1`, verify the ADB reverse mapping exists.
-3. Copy SDK setup from the running Viewer and reload the app. A mismatched pairing token causes `401 Unauthorized`.
-4. Run a development build: the boot code above is guarded by `__DEV__`. Rebuild the native app after installing the SDK so its native module is included.
-5. Trigger a network request or console log. The app session appears after the Viewer receives SDK events.
+5. Use your app. Select requests in **Network** and logs in **Console**.
 
-The Viewer accepts SDK schema version 1 envelopes from Android and iOS. It merges request/response/error/abort by session and request ID and preserves structured console arguments. Reconnecting the same SDK session updates existing requests. Restarting the SDK creates a separate app session. No Dart VM or Metro debugging connection is needed.
-
-**Stop listener** closes SDK connections while retaining capture history. **Pause** discards incoming events; **Clear** resets capture data. Capture limits match the previous Viewer (8 connections, 1 MiB/frame, 100 events/batch, 30 messages/s, 4 MiB/s, 5,000 retained records / 64 MiB). Turning off **Limit capture** removes payload/rate/retention budgets; authentication and connection limits remain.
+To use MCP, open **Settings → MCP → Enable MCP**, copy the Codex or Claude setup and add it to your client.
 
 ### Security settings
 

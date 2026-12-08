@@ -590,9 +590,9 @@ impl DesktopUi {
                         ui.text_edit_singleline(&mut self.server_config.lan_cidr);
                         ui.label(tr(ctx,"Pairing token"));
                         self.probe.record("server-token",ui.add(egui::TextEdit::singleline(&mut self.server_config.token).password(!self.show_server_token)));
-                        ui.checkbox(&mut self.show_server_token,tr(ctx,"Show pairing token"));
-                        self.probe.record("sdk-redact",ui.checkbox(&mut self.server_config.redact_sensitive_data,tr(ctx,"Redact sensitive data in SDK")));
-                        ui.checkbox(&mut self.server_config.limit_capture,tr(ctx,"Limit capture"));
+                        crate::vintage::bool_dropdown(ui,&mut self.probe,"sdk-show-token",&tr(ctx,"Show pairing token"),&mut self.show_server_token,false);
+                        crate::vintage::bool_dropdown(ui,&mut self.probe,"sdk-redact",&tr(ctx,"Redact sensitive data in SDK"),&mut self.server_config.redact_sensitive_data,false);
+                        crate::vintage::bool_dropdown(ui,&mut self.probe,"sdk-limit",&tr(ctx,"Limit capture"),&mut self.server_config.limit_capture,false);
                         ui.collapsing("TLS (wss)",|ui| {
                             ui.label(tr(ctx,"PEM certificate file"));
                             ui.text_edit_singleline(&mut self.server_config.tls_certificate);
@@ -615,12 +615,10 @@ impl DesktopUi {
                                 self.notifications.show(NoticeKind::Warning,tr(ctx,"Copied the applied SDK setup. Apply pending changes and copy again."),false);
                             } else { crate::desktop_support::copy(ctx,self.settings.viewer_config().setup_code()); }
                         }
-                        ui.label(tr(ctx,"Android emulator: use 10.0.2.2 in the SDK URL, or keep 127.0.0.1 and run adb reverse. Android USB: keep 127.0.0.1 and run adb reverse."));
+                        ui.label(tr(ctx,"Android emulator / USB: connect your device, then run:"));
                         let adb_command = format!("adb reverse tcp:{0} tcp:{0}",config.port);
-                        ui.monospace(&adb_command);
-                        if self.probe.record("copy-adb-reverse",crate::desktop_style::button(ui,tr(ctx,"Copy ADB reverse command"))).clicked() {ctx.copy_text(adb_command);}
-                        ui.label(tr(ctx,"Run adb reverse again if the mapping is lost after restarting or reconnecting the device. Check it with adb reverse --list."));
-                        ui.label(tr(ctx,"For Wi-Fi devices, use the computer's LAN IP and subnet. The SDK pairing token must match this Viewer. Copy fresh setup and reload the app after changing token or capture options."));
+                        crate::desktop_help::command(ui,"sdk-adb",&adb_command,"copy-adb-reverse",&mut self.probe);
+                        ui.label(tr(ctx,"Reload the app after updating SDK setup."));
                     });
                 self.probe.widgets.insert("sdk-setup-scroll".into(),sdk_scroll.inner_rect);
                 if self.probe.record("sdk-options-done",crate::desktop_style::button(ui,tr(ctx,"Done"))).clicked() {

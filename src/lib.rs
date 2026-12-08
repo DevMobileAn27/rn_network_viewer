@@ -37,6 +37,7 @@ pub mod desktop_body;
 #[cfg(target_os = "macos")]
 mod image_thumbnail_macos;
 
+mod desktop_help;
 mod desktop_security;
 pub mod desktop_support;
 

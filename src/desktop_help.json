@@ -1,54 +1,70 @@
 {
   "helpTitle": {
-    "en": "Basic usage guide",
-    "vi": "Hướng dẫn sử dụng cơ bản"
+    "en": "Quick start",
+    "vi": "Hướng dẫn sử dụng"
   },
-  "helpConnectTitle": {
-    "en": "1. Connect your React Native app",
-    "vi": "1. Kết nối ứng dụng React Native"
+  "helpInstallTitle": {
+    "en": "1. Install the SDK",
+    "vi": "1. Cài thư viện"
   },
-  "helpConnectBody": {
-    "en": "Install @quocandev27/rn_network_debugger and rebuild the native app. Open SDK connection → SDK setup & connection options → Copy SDK setup, paste it into your app entry point and reload the development build. The SDK pairing token must match this Viewer. Viewer listens on ws://127.0.0.1:38940/rnv/network by default.\n\nAndroid emulator: use 10.0.2.2 in the SDK URL, or keep 127.0.0.1 and run adb reverse tcp:38940 tcp:38940. Android over USB: keep 127.0.0.1 and run the same command. Run it again if the mapping is lost after restarting or reconnecting; check with adb reverse --list. Replace both port values if you changed the Viewer port.\n\nFor a device over Wi-Fi, select the computer’s LAN IPv4 and private subnet. Choose Save & listen, copy fresh SDK setup and reload the app. Network and console events arrive automatically while the listener is running.",
-    "vi": "Cài @quocandev27/rn_network_debugger và build lại ứng dụng native. Mở Kết nối SDK → Cấu hình SDK và tùy chọn kết nối → Sao chép cấu hình SDK, dán vào entry point rồi reload bản development. Pairing token trong SDK phải khớp với Viewer này. Viewer mặc định lắng nghe ws://127.0.0.1:38940/rnv/network.\n\nAndroid emulator: dùng 10.0.2.2 trong URL SDK, hoặc giữ 127.0.0.1 và chạy adb reverse tcp:38940 tcp:38940. Android qua USB: giữ 127.0.0.1 và chạy cùng lệnh này. Chạy lại nếu mất chuyển tiếp cổng sau khi khởi động lại hoặc kết nối lại; kiểm tra bằng adb reverse --list. Thay cả hai số cổng nếu đã đổi cổng Viewer.\n\nThiết bị qua Wi-Fi: dùng IPv4 LAN và subnet của máy tính. Chọn Lưu và bật server, sao chép lại cấu hình SDK rồi reload ứng dụng. Network và console tự xuất hiện khi server đang chạy."
+  "helpInstallBody": {
+    "en": "Run in your React Native project:",
+    "vi": "Chạy trong dự án React Native:"
   },
-  "helpNetworkTitle": {
-    "en": "2. Inspect requests in Network",
-    "vi": "2. Xem request trong tab Mạng"
+  "helpInitTitle": {
+    "en": "2. Add the init code",
+    "vi": "2. Tích hợp code init"
   },
-  "helpNetworkBody": {
-    "en": "Select a request to inspect its headers and body. Search by URL; filter method and status in the table headings. Switch between JSON / Tree, search the body or preview images and colors. Drag dividers to resize panels and columns.",
-    "vi": "Chọn request để xem header và body. Tìm theo URL; lọc method và trạng thái ở tiêu đề cột. Chuyển JSON / Tree, tìm trong body hoặc xem trước ảnh và màu. Kéo đường chia để đổi kích thước khung và cột."
+  "helpInitBody": {
+    "en": "Copy the code into index.js, before AppRegistry.registerComponent.",
+    "vi": "Sao chép code vào index.js, trước AppRegistry.registerComponent."
   },
-  "helpConsoleTitle": {
-    "en": "3. Read logs in Console",
-    "vi": "3. Đọc log trong tab Nhật ký"
+  "helpInitCode": {
+    "en": "Show init code",
+    "vi": "Xem code init"
   },
-  "helpConsoleBody": {
-    "en": "Read console.log/info/warn/error/debug/trace and inspect structured arguments and errors. Search messages and filter Source / Level in the table headings. Select a log for details.",
-    "vi": "Xem console.log/info/warn/error/debug/trace, đối số có cấu trúc và lỗi. Tìm nội dung và lọc Nguồn / Mức độ tại tiêu đề cột. Chọn log để xem chi tiết."
+  "helpAndroidTitle": {
+    "en": "3. Connect Android",
+    "vi": "3. Kết nối Android"
+  },
+  "helpAndroidBody": {
+    "en": "Connect an Android emulator or USB device, then run:",
+    "vi": "Kết nối Android emulator hoặc thiết bị qua USB, rồi chạy:"
+  },
+  "helpRebuildTitle": {
+    "en": "4. Rebuild and run the app",
+    "vi": "4. Rebuild và chạy app"
+  },
+  "helpRebuildBody": {
+    "en": "Run the command for your platform:",
+    "vi": "Chạy lệnh theo nền tảng:"
+  },
+  "helpViewTitle": {
+    "en": "5. View requests and logs",
+    "vi": "5. Xem request và log"
+  },
+  "helpViewBody": {
+    "en": "Use your app, then select a request or log in the Viewer.",
+    "vi": "Thao tác trên app, rồi chọn request hoặc log trong Viewer."
   },
   "helpJsonTitle": {
-    "en": "4. Format JSON in Json beautify",
-    "vi": "4. Định dạng JSON trong Json beautify"
+    "en": "Format JSON",
+    "vi": "Định dạng JSON"
   },
   "helpJsonBody": {
-    "en": "Paste JSON into the left panel. Click Format or press ⌘/Ctrl + Enter. Use Find, Copy and Download in the toolbar; browse the result as JSON / Tree. No app connection is required.",
-    "vi": "Dán JSON vào khung trái. Bấm Định dạng hoặc nhấn ⌘/Ctrl + Enter. Dùng Tìm kiếm, Sao chép và Tải xuống trên thanh công cụ; xem kết quả dạng JSON / Tree. Không cần kết nối ứng dụng."
+    "en": "Open Json beautify, paste JSON and click Format or press:",
+    "vi": "Mở Json beautify, dán JSON rồi bấm Định dạng hoặc nhấn:"
   },
-  "helpCaptureTitle": {
-    "en": "5. Pause, clear and export",
-    "vi": "5. Tạm dừng, xóa và xuất dữ liệu"
+  "helpMcpTitle": {
+    "en": "Connect MCP",
+    "vi": "Kết nối MCP"
   },
-  "helpCaptureBody": {
-    "en": "Pause stops collecting new requests and logs; Resume continues. Clear removes captured data. Download saves the capture as JSON. Download before closing if you need to keep it.",
-    "vi": "Tạm dừng ngừng thu thập request và log mới; Tiếp tục bật lại. Xóa loại bỏ dữ liệu đã thu thập. Tải xuống lưu dữ liệu thành JSON. Tải xuống trước khi đóng nếu cần giữ dữ liệu."
+  "helpMcpBody": {
+    "en": "Enable MCP. Copy the Codex or Claude setup and add it to your client.",
+    "vi": "Bật MCP. Sao chép cấu hình Codex hoặc Claude rồi thêm vào trình khách."
   },
-  "helpSecurityTitle": {
-    "en": "6. Show or hide sensitive data",
-    "vi": "6. Hiện hoặc ẩn dữ liệu nhạy cảm"
-  },
-  "helpSecurityBody": {
-    "en": "Open Settings → Security to enable LAN, select a private IPv4 address and subnet, control redaction and capture limits, or manage pairing tokens. Apply & restart saves capture changes and restarts the listener. Then copy SDK setup into your app and reload. Previously redacted values cannot be restored. MCP uses a separate bearer token; resetting it takes effect immediately. Copy fresh MCP setup for your clients.",
-    "vi": "Mở Cài đặt → Bảo mật để bật LAN, chọn IPv4 nội bộ và subnet, điều chỉnh ẩn dữ liệu nhạy cảm, giới hạn capture và quản lý token. Áp dụng và khởi động lại sẽ lưu thay đổi capture và bật lại server. Sau đó sao chép cấu hình SDK vào ứng dụng rồi reload. Dữ liệu đã bị che không thể khôi phục. MCP dùng bearer token riêng; tạo lại token có hiệu lực ngay. Hãy sao chép lại cấu hình MCP cho các trình khách."
+  "helpMcpPath": {
+    "en": "Settings → MCP → Enable MCP",
+    "vi": "Cài đặt → MCP → Bật MCP"
   }
 }

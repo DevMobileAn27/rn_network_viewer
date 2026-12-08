@@ -10,7 +10,7 @@ impl eframe::App for Capture {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.app.update(ctx, frame);
         self.frames += 1;
-        if self.frames == 12 {
+        if self.frames == 32 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
         for event in ctx.input(|i| i.events.clone()) {
@@ -55,7 +55,7 @@ fn main() -> eframe::Result {
     let mut settings = AppSettings::from_preferences(
         json!({"autoDetectVmService":false,"themeMode":if mode.contains("dark"){"dark"}else{"light"}}),
     );
-    if mode.contains("security") {
+    if mode.contains("security") || mode.contains("help") || mode.contains("mcp") {
         settings
             .set_viewer_config(&rn_network_viewer::rn_server::ServerConfig {
                 port: 0,
@@ -70,6 +70,17 @@ fn main() -> eframe::Result {
     if mode.contains("security") {
         app.ui.support.settings_open = true;
         app.ui.support.settings_page = 3;
+    }
+    if mode.contains("help") {
+        // Display the normal setup while the preview listener uses an ephemeral port.
+        let config = rn_network_viewer::rn_server::ServerConfig::default();
+        app.ui.settings.set_viewer_config(&config).unwrap();
+        app.ui.set_server_config(config);
+        app.ui.support.help_open = true;
+    }
+    if mode.contains("mcp") {
+        app.ui.support.settings_open = true;
+        app.ui.support.settings_page = 1;
     }
     if mode.contains("captured") {
         app.dispatch(

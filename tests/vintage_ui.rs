@@ -162,6 +162,7 @@ fn gallery_controls_modals_and_json_are_interactive() {
     h.click("vintage-font-value:14");
     assert_eq!(h.ui.settings.values().font_size, 14.);
     h.click("vintage-switch");
+    h.click("vintage-switch:on");
     assert!(h.ui.vintage.enabled);
     h.click("vintage-nav:JSON");
     let output = h.frame(vec![]);
@@ -1400,42 +1401,18 @@ fn gallery_font_dropdown_matches_production_options() {
 }
 
 #[test]
-fn gallery_switch_previews_macos_capsule_track_and_white_thumb() {
+fn gallery_boolean_dropdown_matches_production_choices() {
     let mut h = Harness::new();
     h.click("vintage-nav:Controls");
-    h.reveal("vintage-switch");
-    h.frame(vec![Event::PointerMoved(Pos2::ZERO)]);
-    for _ in 0..4 {
-        h.frame(vec![]);
-    }
-    let out = h.frame(vec![]);
-    let rect = h.ui.probe.widgets["vintage-switch"];
-    assert!((rect.width() - 44.).abs() < 0.5 && (rect.height() - 22.).abs() < 0.5);
-    assert!(
-        out.shapes
-            .iter()
-            .any(|s| matches!(&s.shape, egui::Shape::Rect(r)
-        if r.rect == rect && r.corner_radius == egui::CornerRadius::same(11)
-        && r.stroke.is_empty()))
-    );
-    assert!(
-        out.shapes
-            .iter()
-            .any(|s| matches!(&s.shape, egui::Shape::Rect(r)
-        if rect.contains_rect(r.rect) && r.fill == egui::Color32::WHITE
-        && (r.rect.width() - 26.).abs() < 0.5 && (r.rect.height() - 18.).abs() < 0.5
-        && r.corner_radius == egui::CornerRadius::same(9)))
-    );
-    h.frame(vec![Event::PointerMoved(rect.center())]);
-    for _ in 0..6 {
-        h.frame(vec![]);
-    }
-    let hovered = h.ui.probe.widgets["vintage-switch"];
-    assert!((hovered.width() - rect.width()).abs() < 0.5);
-    assert!((hovered.height() - rect.height()).abs() < 0.5);
-    assert!((hovered.center() - rect.center()).length() < 0.5);
     h.click("vintage-switch");
+    assert!(!h.ui.vintage.enabled);
+    assert!(h.ui.probe.widgets.contains_key("vintage-switch:off"));
+    assert!(h.ui.probe.widgets.contains_key("vintage-switch:on"));
+    h.click("vintage-switch:on");
     assert!(h.ui.vintage.enabled);
+    h.click("vintage-switch");
+    h.click("vintage-switch:off");
+    assert!(!h.ui.vintage.enabled);
 }
 
 #[test]
